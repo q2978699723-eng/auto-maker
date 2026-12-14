@@ -36,3 +36,25 @@ def sync(folder, items, target):
     DATA.mkdir(parents=True, exist_ok=True)
     (DATA / target).write_bytes(payload)
     print(target, len(items), hashlib.sha256(payload).hexdigest())
+
+
+def check_archive(folder, items, target):
+    """Check archive names, types and bytes independently of the host zlib version."""
+    with tarfile.open(DATA / target, "r:gz") as archive:
+        members = archive.getmembers()
+        expected = [folder.name + "/" + name for name in sorted(items)]
+        if [member.name for member in members] != expected:
+            raise ValueError("Unexpected members in " + target)
+        for item, member in zip(sorted(items), members):
+            if not member.isfile():
+                raise ValueError("Unexpected file type in " + member.name)
+            source = (folder / item).read_text(encoding="utf-8").encode("utf-8")
+            with archive.extractfile(member) as archived:
+                if archived.read() != source:
+                    raise ValueError("Stale content in " + member.name)
+    print(target, len(items), "files match")
+
+
+if __name__ == "__main__":
+    check_archive(ROOT / "skills/dsh-agent-builder", SKILL, "auto-maker-skill.tar.gz")
+    check_archive(ROOT / "examples/aftersales", DEMO, "auto-maker-demo.tar.gz")

@@ -65,11 +65,7 @@ jobs:
           python tests/check_engine.py $package.FullName
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Tarball freshness (skill + demo source vs packaged copies)
-        shell: bash
-        run: |
-          python scripts/sync_skill.py
-          python scripts/sync_demo.py
-          git diff --exit-code --stat -- src/auto_maker/data || (echo "::error::packaged tarball is stale — run scripts/sync_skill.py and scripts/sync_demo.py, then commit" && exit 1)
+        run: python scripts/archives.py
       - name: Install Python for upstream source checks
         if: matrix.python == '3.12'
         uses: actions/setup-python@v5
