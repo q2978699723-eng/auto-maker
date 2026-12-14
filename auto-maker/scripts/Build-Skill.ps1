@@ -1,6 +1,6 @@
 #requires -Version 7.0
 [CmdletBinding()]
-param([string]$Spec,[string]$OutDir,[string]$EngineDir)
+param([string]$Spec,[string]$OutDir,[string]$EngineDir,[string]$AgentSource)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $utf = [Text.UTF8Encoding]::new($false,$true)
@@ -105,6 +105,44 @@ try {
             $resources += "- [$($r.path)]($($r.path))  $($r.usage)"
             $guideLinks += "- [$($r.path)]($name/$($r.path))  $($r.usage)"
         }
+    }
+if ($AgentSource) {
+        if ($EngineDir -or $s.ContainsKey('resources')) { throw '对话包仅接受业务定义和自包含的对话实现' }
+        $scripts = Join-Path $skill 'scripts'
+        [void][IO.Directory]::CreateDirectory($scripts)
+        $mapping = @{
+            'team_agent/chat.py' = 'scripts/chat.py'
+            'agent/iteration_budget.py' = 'scripts/iteration_budget.py'
+            'LICENSE' = 'assets/NOTICE.txt'
+        }
+        foreach ($entry in $mapping.GetEnumerator()) {
+            $origin = Get-Item -LiteralPath (Join-Path $AgentSource $entry.Key)
+            foreach ($item in @($origin,$origin.Directory,(Get-Item -LiteralPath $AgentSource))) {
+                if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw '拒绝链接或联接点' }
+            }
+            if ($entry.Key.EndsWith('.py')) { Assert-Public ([IO.File]::ReadAllText($origin.FullName,$utf)) }
+            $target = Join-Path $skill $entry.Value
+            [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
+            [IO.File]::Copy($origin.FullName,$target)
+        }
+        $brief = @($s.title,$s.audience,$s.inputs,$s.missing) + $s.steps + $s.limits + @($s.output)
+        Write-Text (Join-Path $scripts 'business.txt') ($brief -join "`n")
+        $resources += @(
+            '在 Codex 中直接理解用户任务，使用本 Skill 的 [本地入口](scripts/chat.py)，与终端共享同一系统用户的工作区、记忆和历史。Python 3.10+。工作目录任意，入口使用所安装脚本的实际路径。'
+            '先运行 `python -I -B -X utf8 scripts/chat.py --files` 查看专用文件目录。将单个 JSON 请求以 UTF-8 标准输入传给同一命令的 --local 模式。支持 {"name":"list_files","args":{}}、{"name":"read_file","args":{"name":"记录.txt"}}、{"name":"create_file","args":{"name":"摘要.md","text":"结果"}} 和 {"name":"recall","args":{}}。'
+            '每个任务开始按需查询 --memory 或 --history，只按用户明确要求使用 --remember 内容 或 --forget。工具报错或退出非零时停止，只依据实际回执报告文件位置与结果。使用本地工具时不得转而从其他目录读写文件。'
+        )
+        $guideLinks += @(
+            '## 本地对话与回溯'
+            '在团队成员自己的账号安装后，用下面的 PowerShell 命令启动。Python 3.10+ 需含 sqlite3，可用 py -3 替代 python。'
+            ('    $chat = Join-Path $HOME ''.agents/skills/' + $name + '/scripts/chat.py''')
+            '    python -I -B -X utf8 $chat --configure'
+            '    python -I -B -X utf8 $chat'
+            '首次填写支持工具调用的 Chat Completions 地址（含 /v1）与模型 ID。启动时隐藏输入 API Key。仅当前进程使用。对话、偏好、近期记录和工具读取的文件内容发往所选模型。'
+            '放入工作区的文件需适合提交给该模型。--files 显示目录。只处理该目录内单层 UTF-8 txt、md、json 和 csv，每个文件最多 64 KiB。只新建文件。'
+            '用 /remember 偏好 主动记忆，/memory 查看，/new 新任务，/history 回溯，/forget 清除偏好，/exit 退出。--session 会话名 可接续旧任务。历史另行保存，可用 --history 查看最近 100 条。'
+            ('每个系统账号的配置、文件和记录位于 ~/.local/state/business-skills/' + $name + '。数据本地明文保存，卸载后仍保留。')
+        )
     }
     if ($EngineDir) {
         foreach ($item in 'core.py','actions.py','NOTICE.txt') {

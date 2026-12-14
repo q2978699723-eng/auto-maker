@@ -14,7 +14,7 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         python: ["3.12"]
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-22.04
             python: "3.8"
     env:
       PYTHONIOENCODING: utf-8
@@ -60,6 +60,8 @@ jobs:
           $package = Get-ChildItem -LiteralPath dist -Filter '*.zip' | Select-Object -First 1
           python tests/check_release.py $package.FullName
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/check_chat.py $package.FullName
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python tests/check_engine.py $package.FullName
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Tarball freshness (skill + demo source vs packaged copies)
@@ -67,7 +69,7 @@ jobs:
         run: |
           python scripts/sync_skill.py
           python scripts/sync_demo.py
-          git diff --exit-code --stat || (echo "::error::packaged tarball is stale — run scripts/sync_skill.py and scripts/sync_demo.py, then commit" && exit 1)
+          git diff --exit-code --stat -- src/auto_maker/data || (echo "::error::packaged tarball is stale — run scripts/sync_skill.py and scripts/sync_demo.py, then commit" && exit 1)
       - name: Install Python for upstream source checks
         if: matrix.python == '3.12'
         uses: actions/setup-python@v5
@@ -77,5 +79,5 @@ jobs:
         if: matrix.python == '3.12'
         shell: pwsh
         run: |
-          python tests/check_source.py dist/auto-maker-4.1.0.zip
+          python tests/check_source.py dist/auto-maker-4.2.0.zip
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

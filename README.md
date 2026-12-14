@@ -1,4 +1,4 @@
-# Auto Maker 4.1.0
+# Auto Maker 4.2.0
 
 默认开发基线是 Hermes Agent v1.0.3 的完整源码树。Codex 负责把业务答案转换成改动，直接编辑工程副本。Python 负责核对上游树、检查任务和变更、执行审阅过的测试命令及导出完整源码。PowerShell 负责安装构建器和独立业务 Skill。
 
@@ -7,7 +7,11 @@
 - **分发**　发送审核过的业务 ZIP，另行提供可信 SHA-256。不要把整个工程、未脱敏资料、备份或工作区发给同事。安装器不会自动发送文件。
 - **维护**　保存业务定义和必要脚本，按规则变更重跑用例并更新三段版本。新版运行 `-Upgrade`，可用 `-Rollback` 恢复最近副本，`-Uninstall` 卸载。更详细的故障恢复方法见安装指南。
 
-[4.1 完整性与验收](docs/4.1完整源码验收.md)　·　[4.0 工程审查及验收](docs/4.0工程与验收.md)　·　[3.4 产品需求与审查](docs/审查与实施.md)　·　[3.4 测试与验收](docs/测试与验收.md)　·　[English](README.en.md)
+[4.1 历史完整性与验收](docs/4.1完整源码验收.md)　·　[4.0 工程审查及验收](docs/4.0工程与验收.md)　·　[3.4 产品需求与审查](docs/审查与实施.md)　·　[3.4 测试与验收](docs/测试与验收.md)　·　[English](README.en.md)
+
+## 模型 API 与本地对话
+
+使用 [对话交付协议](auto-maker/references/chat.md) 和 [交班示例](examples/team-notes/agent.json)。在 Codex 中输入“$auto-maker 给运营组创建一个可在本地对话的交班助手，支持文本读取、摘要落盘、记忆和历史回查。接收用户自配模型 API，并交付独立安装包。” [新主机指南](新主机快速安装指南.md) 包含试用命令。
 
 ## 从 GitHub 获取与测试
 
@@ -20,8 +24,8 @@ python -B scripts/restore_snapshot.py
 if ($LASTEXITCODE) { throw '上游源码校验失败' }
 python -B scripts/release.py dist
 if ($LASTEXITCODE) { throw '打包失败' }
-$digest = ((Get-Content ./dist/auto-maker-4.1.0.zip.sha256 -Raw) -split '\s+')[0]
-./scripts/Test-AutoMaker.ps1 -Package ./dist/auto-maker-4.1.0.zip -ExpectedSha256 $digest
+$digest = ((Get-Content ./dist/auto-maker-4.2.0.zip.sha256 -Raw) -split '\s+')[0]
+./scripts/Test-AutoMaker.ps1 -Package ./dist/auto-maker-4.2.0.zip -ExpectedSha256 $digest
 ~~~
 
 ## 完整工程，从需求到源码交付
@@ -164,13 +168,13 @@ py -3.12 -m venv .venv
 $python = './.venv/Scripts/python.exe'
 & $python -m pip install .
 & $python scripts/release.py dist
-& $python tests/check_release.py ./dist/auto-maker-4.1.0.zip --log ./dist/checks.json
-& $python tests/check_engine.py ./dist/auto-maker-4.1.0.zip --log ./dist/engineering.json
+& $python tests/check_release.py ./dist/auto-maker-4.2.0.zip --log ./dist/checks.json
+& $python tests/check_engine.py ./dist/auto-maker-4.2.0.zip --log ./dist/engineering.json
 & $python -m unittest discover -s tests -v
 & $python tests/check_receipt.py $skills ./dist/receipt-results.json
 ```
 
-在另备的 3.14 环境运行 `py -3.14 tests/check_source.py ./dist/auto-maker-4.1.0.zip --log ./dist/full.json`。末行使用上面试装时设置的 $skills。可给 check_release.py 增加 `--validator` 和本机官方校验脚本的完整路径。测试会在临时目录检查用户目录隔离，无法确保隔离时停止。真实会话另按 [触发用例](tests/cases/trigger.md) 操作。构建输出和测试日志留在 dist。
+在另备的 3.14 环境运行 `py -3.14 tests/check_source.py ./dist/auto-maker-4.2.0.zip --log ./dist/full.json`。末行使用上面试装时设置的 $skills。可给 check_release.py 增加 `--validator` 和本机官方校验脚本的完整路径。测试会在临时目录检查用户目录隔离，无法确保隔离时停止。真实会话另按 [触发用例](tests/cases/trigger.md) 操作。构建输出和测试日志留在 dist。
 
 ## 兼容 3.3 项目
 

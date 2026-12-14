@@ -83,7 +83,7 @@ try {
         $name -match '^(con|prn|aux|nul|com[0-9]|lpt[0-9])$' -or
         $info.version -notmatch '^\d+\.\d+\.\d+$' -or !$info.files.ContainsKey('SKILL.md') -or
         !$info.files.ContainsKey('agents/openai.yaml')) { throw '安装清单无效' }
-    if (!$Uninstall -and !$Rollback -and ($info.files.ContainsKey('scripts/engineer.py') -or $info.files.ContainsKey('scripts/core.py'))) {
+    if (!$Uninstall -and !$Rollback -and ($info.files.ContainsKey('scripts/engineer.py') -or ($info.files.ContainsKey('scripts/core.py') -or $info.files.ContainsKey('scripts/chat.py')))) {
         if ($info.files.ContainsKey('scripts/project.py')) {
             Write-Host '包含完整源码。工程管理用 Python 3.10+，运行上游宿主需 Python 3.14 和独立依赖。'
         }
@@ -102,7 +102,7 @@ try {
             } catch { continue }
         }
         if (!$pythonReady) {
-            if ($info.files.ContainsKey('scripts/core.py')) {
+            if (($info.files.ContainsKey('scripts/core.py') -or $info.files.ContainsKey('scripts/chat.py'))) {
                 $code = 2
                 throw '业务运行需要 Python 3.10+ 和 sqlite3。建议安装 Python 3.12 并添加到 PATH'
             }

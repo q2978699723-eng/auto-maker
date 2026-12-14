@@ -17,7 +17,7 @@ agent-memory/
 # build output
 dist/
 *.zip
-!auto-maker/assets/hermes-agent-1.0.3.zip
+
 *.tgz
 
 # editors

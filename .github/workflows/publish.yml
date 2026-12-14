@@ -1,24 +1,42 @@
-name: Publish Auto Maker 4.1.0
+name: Publish Auto Maker 4.2.0
 on:
-  push:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
     branches: [main]
-    paths: ['.github/workflows/publish.yml']
-  workflow_dispatch:
 permissions:
   contents: write
-concurrency: auto-maker-release-4-1-0
+concurrency: auto-maker-release-4-2-0
 jobs:
   publish:
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
         with:
-          python-version: '3.14'
-      - run: python -B scripts/restore_snapshot.py
-      - run: python -B scripts/release.py dist
-      - run: python -B tests/check_source.py dist/auto-maker-4.1.0.zip
-      - name: Publish verified installer
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Check release
+        id: check
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create v4.1.0 dist/auto-maker-4.1.0.zip dist/auto-maker-4.1.0.zip.sha256 --target "$GITHUB_SHA" --title "Auto Maker 4.1.0" --notes "Download the installer and SHA-256 file. Extract it and run pwsh -NoProfile -File ./install.ps1. Includes the complete pinned source snapshot."
+        run: |
+          if gh release view v4.2.0 >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.exists != 'true'
+        with:
+          python-version: '3.12'
+      - name: Build validated release
+        if: steps.check.outputs.exists != 'true'
+        run: |
+          python -B scripts/restore_snapshot.py
+          python -B scripts/release.py dist
+          python -B tests/check_chat.py dist/auto-maker-4.2.0.zip --outputs dist
+      - name: Publish installer and local agent example
+        if: steps.check.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          gh release create v4.2.0 dist/*.zip dist/*.sha256 scripts/Test-AutoMaker.ps1 --target "$SOURCE_COMMIT" --title "Auto Maker 4.2.0" --notes "auto-maker is the builder with the full pinned source. team-notes is the standalone local demo for Codex and terminal users. Extract the chosen ZIP and run pwsh -NoProfile -File ./install.ps1. See README.md in the demo for model setup. The dialogue test uses a loopback API fixture. Validate your own model and business cases before rollout."

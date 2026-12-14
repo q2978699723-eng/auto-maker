@@ -16,7 +16,7 @@ RUNTIME = ("SKILL.md", "agents/openai.yaml", "assets/install.ps1",
            "assets/engine/core.py", "assets/engine/NOTICE.txt",
            "scripts/engineer.py", "scripts/prove.py",
            "scripts/project.py", "scripts/snapshot.py", "references/full-project.md",
-           "references/host-map.tsv", "assets/hermes-agent-1.0.3.zip")
+           "references/host-map.tsv", "assets/chat/chat.py", "references/chat.md", "assets/hermes-agent-1.0.3.zip")
 DOCS = ("新主机快速安装指南.md", "LICENSE")
 
 

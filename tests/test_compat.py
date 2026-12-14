@@ -18,7 +18,7 @@ from auto_maker.verify import discover_plugins, load_cases, VerifyError
 
 class CompatTest(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
+        tmp = tempfile.TemporaryDirectory(dir=Path.cwd())
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
 
