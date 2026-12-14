@@ -4,10 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "auto-maker-skill"
-version = "1.0.0"
+version = "3.4.0"
 description = "Install the dsh-agent-builder skill into DeepSeek Harness, WorkBuddy, Codex or Claude skill directories."
 readme = "README.md"
 requires-python = ">=3.8"
+dependencies = ["PyYAML>=5.4"]
 license = { text = "MIT" }
 authors = [{ name = "q2978699723-eng" }]
 keywords = ["agent", "skill", "deepseek-harness", "workbuddy", "installer"]

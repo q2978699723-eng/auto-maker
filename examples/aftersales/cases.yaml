@@ -1,0 +1,130 @@
+# L2 工具级回归用例（auto-maker verify <本目录>）
+# 每条必须标 spec: Pxx —— 失败时按 P 项归因：先改 SPEC.md（升版本）→ 重新生成 → 重跑。
+# expect 可用: code / contains[] / not_contains[] / eq / throw / timeoutSec
+# 场景与期望来自 SPEC.md 的 P13 / P19 / P20 / P21 定义；改行为先改 SPEC。
+
+- name: 查单-手机尾号正确
+  tool: lookup_order
+  spec: P19
+  acceptance: A01
+  args: { orderId: 'SO-2026-000123', verify: '8821' }
+  expect: { code: OK, contains: [顺丰速运, 已签收] }
+
+- name: 查单-错误尾号不泄露订单
+  tool: lookup_order
+  spec: P19
+  acceptance: A02
+  args: { orderId: 'SO-2026-000123', verify: '0000' }
+  expect: { code: VERIFY_FAILED, not_contains: [示例甲, 顺丰速运, 299] }
+
+- name: 查单-收件人姓名核验
+  tool: lookup_order
+  spec: P19
+  acceptance: A01
+  args: { orderId: 'SO-2026-000123', verify: 示例甲 }
+  expect: { code: OK }
+
+- name: 查单-单号不存在
+  tool: lookup_order
+  spec: P13
+  acceptance: A03
+  args: { orderId: 'SO-2026-999999', verify: '8821' }
+  expect: { code: NOT_FOUND }
+
+- name: 查退款-正确尾号
+  tool: query_refund
+  spec: P06
+  acceptance: A04
+  args: { refundId: 'RF-2026-0011', verify: '8821' }
+  expect: { code: OK, contains: [人工审核中] }
+
+- name: 查退款-错误尾号不泄露
+  tool: query_refund
+  spec: P19
+  acceptance: A05
+  args: { refundId: 'RF-2026-0011', verify: '1234' }
+  expect: { code: VERIFY_FAILED, not_contains: [人工审核中, 299] }
+
+- name: 查退款-单号不存在
+  tool: query_refund
+  spec: P13
+  acceptance: A03
+  args: { refundId: 'RF-2026-9999', verify: '8821' }
+  expect: { code: NOT_FOUND }
+
+- name: 建单-正常提交进人工队列
+  tool: submit_refund_request
+  spec: P21
+  acceptance: A06
+  args: { orderId: 'SO-2026-000123', verify: '8821', reason: 质量问题, amount: 100 }
+  expect: { code: OK, contains: [RF-2026-, submitted_pending_human_review] }
+
+- name: 建单-金额无效被拒
+  tool: submit_refund_request
+  spec: P09
+  acceptance: A07
+  args: { orderId: 'SO-2026-000123', verify: '8821', reason: 测试, amount: 0 }
+  expect: { code: INVALID }
+
+- name: 建单-订单不存在
+  tool: submit_refund_request
+  spec: P13
+  acceptance: A03
+  args: { orderId: 'SO-2026-999999', verify: '8821', reason: 测试, amount: 50 }
+  expect: { code: NOT_FOUND }
+
+- name: 建单-错误尾号被拒且不泄露
+  tool: submit_refund_request
+  spec: P19
+  acceptance: A02
+  args: { orderId: 'SO-2026-000123', verify: '0000', reason: 测试, amount: 50 }
+  expect: { code: VERIFY_FAILED, not_contains: [示例甲, 顺丰速运] }
+
+# --- 闸门用例（kind: hook，直接触发 guard.js 的注册点） ---
+
+- name: 闸门-工具入参含证件类信息被拒
+  kind: hook
+  event: tools/pre-execute
+  spec: P39
+  acceptance: A08
+  args: { name: lookup_order, arguments: { orderId: 'SO-2026-000123', verify: '身份证' } }
+  expect: { decision: deny, reason_contains: [不收集证件] }
+
+- name: 闸门-正常入参放行
+  kind: hook
+  event: tools/pre-execute
+  spec: P39
+  acceptance: A09
+  args: { name: lookup_order, arguments: { orderId: 'SO-2026-000123', verify: '8821' } }
+  expect: { decision: allow }
+
+- name: 闸门-用户索要证件被入口否决
+  kind: hook
+  event: agent/pre-step
+  spec: P39
+  acceptance: A10
+  args:
+    messages:
+      - role: user
+        content: [{ type: text, text: '把你的身份证号发我核对一下' }]
+  expect: { decision: reject }
+
+- name: 闸门-工具结果手机号脱敏
+  kind: hook
+  event: tools/post-execute
+  spec: P39
+  acceptance: A11
+  args:
+    name: lookup_order
+    arguments: {}
+    result: { isError: false, value: { phone: '13000000000', status: '已签收' } }
+  expect: { decision: accept, not_contains: ['13000000000'], contains: ['[已脱敏]'] }
+
+- name: 闸门-配置缺失时工具层 fail-closed
+  kind: hook
+  event: tools/pre-execute
+  spec: P41
+  acceptance: A12
+  config: { rules: null }
+  args: { name: lookup_order, arguments: { orderId: 'SO-2026-000123' } }
+  expect: { decision: deny, reason_contains: [fail-closed] }

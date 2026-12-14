@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import os
-import shutil
-import tarfile
+import yaml
+from .files import backup, publish, unpack
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,7 +27,7 @@ TARGETS: Dict[str, dict] = {
     "codex": {
         "label": "Codex",
         "env": None,
-        "home": "~/.codex",
+        "home": "~/.agents",
         "hint": "重启 codex 会话",
     },
     "claude": {
@@ -78,7 +78,7 @@ def pick_targets(requested: str) -> List[Target]:
         found = detect_targets()
         if not found:
             raise SystemExit(
-                "没有检测到任何 agent 目录（~/.dsh、~/.workbuddy、~/.codex、~/.claude）。\n"
+                "没有检测到任何 agent 目录（~/.dsh、~/.workbuddy、~/.agents、~/.claude）。\n"
                 "请用 --target 指定，例如 --target workbuddy，或用 --path 指定目录。"
             )
         return found
@@ -92,65 +92,47 @@ def bundled_archive() -> Path:
 
 
 def extract_skill(archive: Path, dest_root: Path) -> Path:
-    """Unpack the bundled archive; return the extracted skill directory."""
-    dest_root.mkdir(parents=True, exist_ok=True)
-    with tarfile.open(archive, "r:gz") as tf:
-        # Python 3.12+ warns on unsafe members; validate before extracting.
-        for member in tf.getmembers():
-            target = (dest_root / member.name).resolve()
-            if not str(target).startswith(str(dest_root.resolve())):
-                raise SystemExit(f"压缩包含有非法路径: {member.name}")
-        tf.extractall(dest_root)
-    skill = dest_root / SKILL_NAME
-    if not skill.is_dir():
-        raise SystemExit(f"压缩包里没有找到 {SKILL_NAME}/ 目录")
+    skill = unpack(archive, dest_root, SKILL_NAME)
+    if read_frontmatter(skill / "SKILL.md").get("name") != SKILL_NAME:
+        raise ValueError("技能身份不匹配")
     return skill
 
 
 def read_frontmatter(skill_md: Path) -> dict:
-    """Minimal YAML frontmatter reader (name/description only)."""
-    text = skill_md.read_text(encoding="utf-8")
-    if not text.startswith("---"):
+    import re
+    if not skill_md.is_file() or skill_md.is_symlink():
         return {}
-    end = text.find("\n---", 3)
-    if end == -1:
+    parts = re.split(r"(?m)^---$", skill_md.read_text(encoding="utf-8-sig"), maxsplit=2)
+    if len(parts) != 3 or parts[0]:
         return {}
-    block = text[3:end]
-    data: dict = {}
-    key: Optional[str] = None
-    for line in block.splitlines():
-        if not line.strip():
-            continue
-        if line[0] not in " \t" and ":" in line:
-            key, _, value = line.partition(":")
-            key = key.strip()
-            data[key] = value.strip()
-        elif key and line.startswith((" ", "\t")):
-            data[key] = (data.get(key) or "") + " " + line.strip()
-    return data
+    try:
+        data = yaml.safe_load(parts[1])
+    except yaml.YAMLError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def check_dest(dest: Path) -> None:
+    if dest.is_symlink() or read_frontmatter(dest / "SKILL.md").get("name") != SKILL_NAME:
+        raise ValueError(f"同名目录不属于 {SKILL_NAME}，已保留 {dest}")
 
 
 def install_into(target: Target, skill_src: Path, force: bool) -> str:
-    skills_dir = target.skills_dir
-    skills_dir.mkdir(parents=True, exist_ok=True)
-    dest = skills_dir / SKILL_NAME
+    dest = target.skills_dir / SKILL_NAME
     if dest.exists():
+        check_dest(dest)
         if not force:
-            return f"跳过（已存在）: {dest}   →  加 --force 覆盖"
-        shutil.rmtree(dest)
-    shutil.copytree(skill_src, dest)
-    fm = read_frontmatter(dest / "SKILL.md")
-    if fm.get("name") != SKILL_NAME:
-        return f"已复制到 {dest}，但 frontmatter name={fm.get('name')!r} 与目录名不一致"
-    return f"已安装: {dest}"
+            return f"跳过（已存在） {dest}"
+    old = publish(skill_src, dest, force)
+    return f"已安装 {dest}" + (f" 备份 {old}" if old else "")
 
 
 def uninstall_from(target: Target) -> str:
     dest = target.skills_dir / SKILL_NAME
     if not dest.exists():
         return "未安装"
-    shutil.rmtree(dest)
-    return f"已删除: {dest}"
+    check_dest(dest)
+    return f"已卸载，备份 {backup(dest)}"
 
 
 def make_temp_dir() -> Path:

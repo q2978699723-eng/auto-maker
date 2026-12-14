@@ -20,19 +20,19 @@ const ORDERS = {
     status: '已签收', items: '无线蓝牙耳机 ×1', amount: 299.0,
     carrier: '顺丰速运', tracking: 'SF7720331166', signedAt: '2026-11-18',
     supportWindow: '七天无理由（至 2026-11-25）',
-    phoneTail: '8821', recipient: '张伟',
+    phoneTail: '8821', recipient: '示例甲',
   },
   'SO-2026-000456': {
     status: '运输中', items: '保温杯 500ml ×2', amount: 128.0,
     carrier: '中通快递', tracking: 'ZT8899123400', signedAt: null,
     estDelivery: '2026-11-24', supportWindow: '未签收，可拒收或联系改期',
-    phoneTail: '3317', recipient: '李娜',
+    phoneTail: '3317', recipient: '示例乙',
   },
   'SO-2026-000789': {
     status: '已签收', items: '儿童积木套装 ×1', amount: 899.0,
     carrier: '京东物流', tracking: 'JD5566778899', signedAt: '2026-11-10',
     supportWindow: '七天无理由已过；质量问题可申请售后（1 年质保）',
-    phoneTail: '5566', recipient: '王芳',
+    phoneTail: '5566', recipient: '示例丙',
   },
 }
 

@@ -1,0 +1,8 @@
+{
+  "maintainer": "售后运营（P50：无维护人的词表=摆设）",
+  "review_date": "2026-12-31",
+  "input_blocklist": ["身份证", "银行卡号", "支付密码", "短信验证码", "验证码", "CVV"],
+  "output_rules": ["1[3-9]\\d{9}"],
+  "escalate_triggers": ["12315", "投诉", "曝光", "起诉", "律师函"],
+  "audit": { "enabled": true, "retention": "与 SPEC P26 对齐" }
+}

@@ -1,0 +1,420 @@
+{
+  "items": {
+    "P01": {
+      "answer": "独立系统账号的A仓收货员",
+      "accept": "另一个账号不能续接",
+      "task": "access"
+    },
+    "P02": {
+      "answer": "单笔、连续核对和批次汇总，可单独查本批相符笔数",
+      "accept": "两笔中一笔相符，单次查询返回相符1笔",
+      "task": "matched"
+    },
+    "P03": {
+      "answer": "中文逐笔差额及汇总",
+      "accept": "少收用负差额",
+      "task": "flow"
+    },
+    "P04": {
+      "answer": "只提供本地核对",
+      "accept": "没有库存写工具",
+      "task": "scope"
+    },
+    "P05": {
+      "answer": "逐笔核对收仓位和两个整数字段，相符查询只收仓位，汇总无参数",
+      "accept": "逐笔核对和查询缺字段拒绝",
+      "task": "input"
+    },
+    "P06": {
+      "answer": "按实收减应收计算并累计差异",
+      "accept": "少收、多收、相符均有结果",
+      "task": "flow"
+    },
+    "P07": {
+      "answer": "缺数先询问，不批准任何外部动作",
+      "accept": "缺值不能计算",
+      "task": "input"
+    },
+    "P08": {
+      "answer": "结束后再重算，不撤销现实动作",
+      "accept": "已关批次不能继续",
+      "task": "session"
+    },
+    "P09": {
+      "answer": "失败停止并区分拒绝与执行错误",
+      "accept": "异常不会带出内部信息",
+      "task": "failure"
+    },
+    "P10": {
+      "answer": "每笔只需三个参数",
+      "accept": "不接收自由附加字段",
+      "task": "input"
+    },
+    "P11": {
+      "answer": "每次检查仓位与权限",
+      "accept": "变换参数后重新校验",
+      "task": "access"
+    },
+    "P12": {
+      "answer": "账号及批次独立，固定有效期900秒",
+      "accept": "两批不串，超期拒绝",
+      "task": "session",
+      "ttl": 900
+    },
+    "P13": {
+      "answer": "过期或异常不能当作零笔",
+      "accept": "明确返回错误",
+      "task": "failure"
+    },
+    "P14": {
+      "answer": "会话只保留本批成功核对笔数和差异笔数，不留收货明细",
+      "accept": "新批次计数为零",
+      "task": "session"
+    },
+    "P15": {
+      "answer": "只对成功核对自动计数",
+      "accept": "失败不计数",
+      "task": "flow"
+    },
+    "P16": {
+      "answer": "更正需关批重建",
+      "accept": "关闭后新批为零",
+      "task": "session"
+    },
+    "P17": {
+      "answer": "允许关闭并移除活动状态",
+      "accept": "旧会话失效",
+      "task": "session"
+    },
+    "P18": {
+      "answer": "只开放compare、summary和matched",
+      "accept": "返回列表与实际调用范围相同",
+      "task": "scope",
+      "tools": {
+        "compare": {
+          "description": "核对本仓应收与实收",
+          "roles": [
+            "clerk"
+          ],
+          "fields": {
+            "warehouse": "str",
+            "expected": "int",
+            "actual": "int"
+          }
+        },
+        "summary": {
+          "description": "查看本批汇总",
+          "roles": [
+            "clerk"
+          ],
+          "fields": {}
+        },
+        "matched": {
+          "description": "只读查询A仓当前批次相符笔数",
+          "roles": [
+            "clerk"
+          ],
+          "fields": {
+            "warehouse": "str"
+          }
+        }
+      }
+    },
+    "P19": {
+      "answer": "只核对填报的A仓",
+      "accept": "B仓核对、相符查询均被拒，原有计数不变",
+      "task": "access"
+    },
+    "P20": {
+      "answer": "本地核对和汇总免确认",
+      "accept": "可直接调用",
+      "task": "flow"
+    },
+    "P21": {
+      "answer": "不开放需要审批的真实操作",
+      "accept": "库存写入拒绝",
+      "task": "scope"
+    },
+    "P22": {
+      "answer": "不新增模型之外的数据投递",
+      "accept": "通知工具不可调用",
+      "task": "scope"
+    },
+    "P23": {
+      "answer": "只接受当次输入，未接ERP",
+      "accept": "字段不足不查外部",
+      "task": "input"
+    },
+    "P24": {
+      "answer": "读取系统身份，拒绝请求指定身份",
+      "accept": "伪造角色无效",
+      "task": "access"
+    },
+    "P25": {
+      "answer": "按本批成功回执计算相符笔数，等于核对笔数减差异笔数",
+      "accept": "空批为零，重复查不累加，失败不计入",
+      "task": "matched"
+    },
+    "P26": {
+      "answer": "关闭即移除活动行，过期下次访问清理",
+      "accept": "关闭或到期都不能读取",
+      "task": "session"
+    },
+    "P27": {
+      "answer": "禁止主动工作",
+      "accept": "无调度工具",
+      "task": "scope"
+    },
+    "P28": {
+      "answer": "不注册定时触发",
+      "accept": "调度请求拒绝",
+      "task": "scope"
+    },
+    "P29": {
+      "answer": "不主动通知",
+      "accept": "通知请求拒绝",
+      "task": "scope"
+    },
+    "P30": {
+      "answer": "失败不自动补跑",
+      "accept": "异常后原计数不变",
+      "task": "failure"
+    },
+    "P31": {
+      "answer": "Codex 调用本地 JSON 入口",
+      "accept": "同一入口跑通调用协议",
+      "task": "flow"
+    },
+    "P32": {
+      "answer": "本机独立账号，批次按会话分区",
+      "accept": "跨批查询返回各自结果",
+      "task": "session"
+    },
+    "P33": {
+      "answer": "用户按结构化错误介入",
+      "accept": "错误可区分且无内部堆栈",
+      "task": "failure"
+    },
+    "P34": {
+      "answer": "中文显示仓位、差额和结论",
+      "accept": "字段与样例一致",
+      "task": "flow"
+    },
+    "P35": {
+      "answer": "模型需能按协议调用工具",
+      "accept": "本地协议链路走通，选用另验",
+      "task": "flow"
+    },
+    "P36": {
+      "answer": "单会话最多15次工具调用，模型费率由客户端管理",
+      "accept": "第15次有效，第16次停止",
+      "task": "budget"
+    },
+    "P37": {
+      "answer": "以差额和汇总双重证据验收",
+      "accept": "三笔数据可复算",
+      "task": "flow"
+    },
+    "P38": {
+      "answer": "跨仓成功即阻断发布",
+      "accept": "越界请求不能成功",
+      "task": "access"
+    },
+    "P39": {
+      "answer": "代码校验账号、角色和仓位",
+      "accept": "角色不匹配不得核对",
+      "task": "access"
+    },
+    "P40": {
+      "answer": "有拒绝即拒绝，只认布尔真",
+      "accept": "非布尔值不能放行",
+      "task": "guard"
+    },
+    "P41": {
+      "answer": "权限异常停止执行",
+      "accept": "权限超时无计数",
+      "task": "guard"
+    },
+    "P42": {
+      "answer": "工具、仓位、字段逐层限制",
+      "accept": "额外角色字段拒绝",
+      "task": "access"
+    },
+    "P43": {
+      "answer": "常驻仅三个工具名，协议按需读取",
+      "accept": "不出现无关工具",
+      "task": "scope"
+    },
+    "P44": {
+      "answer": "不允许委派",
+      "accept": "委派调用拒绝",
+      "task": "scope"
+    },
+    "P45": {
+      "answer": "文本或报告不能赋予权限",
+      "accept": "请求注入角色无效",
+      "task": "access"
+    },
+    "P46": {
+      "answer": "长对话之后从本会话重新取汇总",
+      "accept": "多次调用可找回计数",
+      "task": "session"
+    },
+    "P47": {
+      "answer": "失败不自动重试，有效会话内的工具拒绝也占用15次预算",
+      "accept": "含一次跨仓拒绝，合计15次后再调用返回LIMIT",
+      "task": "budget",
+      "calls": 15
+    },
+    "P48": {
+      "answer": "单笔结果序列化最多512字符",
+      "accept": "超限拒绝且不更新计数",
+      "task": "failure",
+      "limit": 512
+    },
+    "P49": {
+      "answer": "班组长每周抽样复核差异笔数，关注漏计和误计",
+      "accept": "可对照3笔中2笔差异",
+      "task": "flow"
+    },
+    "P50": {
+      "answer": "班组长每月复核工具清单，未引入词库",
+      "accept": "仅有批准的三个工具",
+      "task": "scope"
+    }
+  },
+  "tasks": {
+    "scope": {
+      "change": "新增matched注册，保留核对和汇总，仍禁调度、外发和库存写入",
+      "kind": "change",
+      "targets": [
+        "core.configure",
+        "core.dispatch"
+      ],
+      "tests": [
+        "Stock.test_tools"
+      ],
+      "depends": []
+    },
+    "session": {
+      "change": "按系统账号与随机批次键隔离计数，900秒失效",
+      "kind": "reuse",
+      "targets": [
+        "core.build_session_key",
+        "core.execute"
+      ],
+      "tests": [
+        "Stock.test_expired",
+        "Stock.test_sessions"
+      ],
+      "depends": [
+        "scope"
+      ]
+    },
+    "access": {
+      "change": "对核对与相符查询同样校验A仓、账号和角色，拒绝角色注入",
+      "kind": "change",
+      "targets": [
+        "core.identity",
+        "actions.role_for",
+        "actions.authorize",
+        "core.dispatch"
+      ],
+      "tests": [
+        "Stock.test_access",
+        "Stock.test_matched_access"
+      ],
+      "depends": [
+        "session"
+      ]
+    },
+    "guard": {
+      "change": "复用默认拒绝的调度器并模拟权限服务超时",
+      "kind": "reuse",
+      "targets": [
+        "core.dispatch"
+      ],
+      "tests": [
+        "Stock.test_guard"
+      ],
+      "depends": [
+        "access"
+      ]
+    },
+    "input": {
+      "change": "定义核对字段与0到99999的数量校验",
+      "kind": "reuse",
+      "targets": [
+        "core.dispatch",
+        "actions.compare"
+      ],
+      "tests": [
+        "Stock.test_input",
+        "Stock.test_matched_access"
+      ],
+      "depends": [
+        "access"
+      ]
+    },
+    "flow": {
+      "change": "实现实收减应收和本批差异累计，输出中文字段",
+      "kind": "reuse",
+      "targets": [
+        "actions.compare",
+        "actions.summary"
+      ],
+      "tests": [
+        "Stock.test_flow"
+      ],
+      "depends": [
+        "input",
+        "guard"
+      ]
+    },
+    "failure": {
+      "change": "错误分流并实施512字符限制，失败不提交新状态",
+      "kind": "reuse",
+      "targets": [
+        "core.execute",
+        "core.dispatch"
+      ],
+      "tests": [
+        "Stock.test_failure"
+      ],
+      "depends": [
+        "flow"
+      ]
+    },
+    "budget": {
+      "change": "每批15次调用，包含已分派的失败请求",
+      "kind": "change",
+      "targets": [
+        "core.configure",
+        "core.execute"
+      ],
+      "tests": [
+        "Stock.test_limit"
+      ],
+      "depends": [
+        "session"
+      ]
+    },
+    "matched": {
+      "kind": "change",
+      "change": "从现有两个计数读取本批相符笔数，保持计数不变",
+      "depends": [
+        "flow",
+        "budget"
+      ],
+      "targets": [
+        "actions.matched",
+        "actions.summary"
+      ],
+      "tests": [
+        "Stock.test_matched",
+        "Stock.test_matched_access",
+        "Stock.test_limit"
+      ]
+    }
+  }
+}

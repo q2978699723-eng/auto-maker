@@ -1,4 +1,5 @@
-# dsh bundle patch: 售后助手 v2（按 SPEC.md 48 项定义生成）。
+# dsh bundle patch: 售后助手 v2（按 SPEC.md 50 项定义生成）。
+# spec-version: v0.2（与 SPEC.md 的「版本 / 日期」一致，auto-maker lint 校验）
 #
 # 域 1–4, 7–9, P34 → persona
 # 域 5            → 工具裁剪（只三件，无 shell/fs/web）+ 写工具前置确认
@@ -6,6 +7,7 @@
 # 域 4            → MCP 记忆服务
 # 域 10           → 工作区 AGENTS.md
 # 域 7            → 不挂 schedule（P27 不做后台任务）
+# 域 11           → ./guard.js 闸门（P39–P42：入口否决 / 工具入参拦截 / 结果脱敏，配置缺失 fail-closed）
 - insert:
     - id: preset-aftersales-v2
       name: '@deepseek-ai/dsh-agent-preset'
@@ -83,10 +85,16 @@
                 - '@modelcontextprotocol/server-memory@2.2.1'
               env:
                 # 记忆文件放宿主机 home 下，勿放 node_modules（会被重装清掉）
-                MEMORY_FILE_PATH: !!js process.env.HOME + '/.dsh/agent-memory/aftersales.jsonl'
+                MEMORY_FILE_PATH: !!js (process.env.USERPROFILE || process.env.HOME) + '/.dsh/agent-memory/aftersales.jsonl'
           - id: aftersales-tools
             name: ./index.js
             inject: ['tools']
+          - id: aftersales-guard
+            name: ./guard.js
+            inject: ['tools']
+            config:
+              # 运营改词表只改这个文件，不动 preset、不升 spec-version（P50）
+              rulesPath: !!js (process.env.USERPROFILE || process.env.HOME) + '/.dsh/guard/aftersales.json'
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
           - id: agent-instructions

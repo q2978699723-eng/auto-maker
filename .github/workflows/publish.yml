@@ -1,0 +1,24 @@
+name: Publish Auto Maker 4.1.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: auto-maker-release-4-1-0
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: python -B scripts/restore_snapshot.py
+      - run: python -B scripts/release.py dist
+      - run: python -B tests/check_source.py dist/auto-maker-4.1.0.zip
+      - name: Publish verified installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create v4.1.0 dist/auto-maker-4.1.0.zip dist/auto-maker-4.1.0.zip.sha256 --target "$GITHUB_SHA" --title "Auto Maker 4.1.0" --notes "Download the installer and SHA-256 file. Extract it and run pwsh -NoProfile -File ./install.ps1. Includes the complete pinned source snapshot."

@@ -47,7 +47,7 @@ MCP 记忆的最小行：
     command: npx
     args: ['-y', '@modelcontextprotocol/server-memory@2026.7.4']
     env:
-      MEMORY_FILE_PATH: !!js process.env.HOME + '/.dsh-memory.jsonl'
+      MEMORY_FILE_PATH: !!js (process.env.USERPROFILE || process.env.HOME) + '/.dsh-memory.jsonl'
 ```
 
 MCP 工具会以 `mcp__memory__<tool>` 出现在模型面前。上游服务需自行安装/常驻，运行时不管。
@@ -75,6 +75,8 @@ MCP 工具会以 `mcp__memory__<tool>` 出现在模型面前。上游服务需�
 **权限分层**：工具白名单是「模型看不到」，沙箱是「看得到但落不了地」，审批是「能落地但要人点」。三层不可互相替代。
 
 ## 工程闸门（域 11 对应）
+
+事件签名与 Decision 类型速查见 `hooks-reference.md`（agent/pre-step、tools/pre-execute、tools/post-execute、timeoutMs，已源码核对 2026-11-25）。
 
 | 包 | Config | 说明 |
 |---|---|---|

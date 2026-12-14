@@ -1,0 +1,4 @@
+interface:
+  display_name: "Auto Maker · Agent 工程构建器"
+  short_description: "从五十项业务定义定位完整源码，拆分开发任务，修改实现并测试交付"
+  default_prompt: "用 $auto-maker 读取我的业务定义，基于完整源码直接开发，交付源码、差异和测试证据。"
