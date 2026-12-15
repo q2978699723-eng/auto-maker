@@ -1,8 +1,6 @@
-# Auto Maker 5.0.0
+# Auto Maker
 
-用 Codex 把业务 SPEC、SOP 或 50 项产品定义变成可交付的 Agent。默认以 [OpenHarness v0.1.9](https://github.com/HKUDS/OpenHarness/releases/tag/v0.1.9) 为基线，保留原生安装、模型向导、交互终端、会话和权限控制。先看差异计划，确认后再开发。
-
-[新主机安装指南](新主机快速安装指南.md) · [工程流程](auto-maker/references/full-project.md) · [50 项源码索引](auto-maker/references/host-map.tsv) · [English](README.en.md)
+把业务 SPEC、SOP 或 50 项产品定义变成可交付的 Agent。
 
 ## 安装 Auto Maker
 
