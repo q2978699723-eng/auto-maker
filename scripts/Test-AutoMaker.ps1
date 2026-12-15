@@ -18,7 +18,7 @@ foreach ($candidate in 'python3.14','python3.12','python','python3','py') {
     & $application.Source @prefix -I -c 'import sys, sqlite3; sys.exit(0 if sys.version_info >= (3,10) else 1)'
     if ($LASTEXITCODE -eq 0) { $pythonCommand = $application.Source; break }
 }
-if (!$pythonCommand) { throw '需要可通过 PATH 调用的 Python 3.10+，建议安装 Python 3.14。' }
+if (!$pythonCommand) { throw '需要可通过 PATH 调用的 Python 3.10+，建议安装 Python 3.12。' }
 $testProject = Join-Path $TestParent ('am-' + [guid]::NewGuid().ToString('N').Substring(0,8))
 $releasePath = Join-Path $testProject 'release'
 $skillParent = Join-Path $testProject '.agents/skills'
@@ -37,4 +37,4 @@ if ($LASTEXITCODE) { throw '工程展开失败' }
 $sheet = Join-Path $testProject '50项产品定义.csv'
 Copy-Item -LiteralPath (Join-Path $releasePath '50项产品定义.csv') -Destination $sheet
 Write-Host "测试通过。请在 Codex 中打开 $testProject"
-Write-Host "填写 $sheet 后调用 `$auto-maker，指定继续开发 agent 工程。"
+Write-Host "填写 $sheet 后调用 `$auto-maker，指定先对照 OpenHarness 提交差异计划，确认后开发。"

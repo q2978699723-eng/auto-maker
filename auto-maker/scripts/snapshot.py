@@ -10,11 +10,11 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ARCHIVE = ROOT / "assets/hermes-agent-1.0.3.zip"
-COMMIT = "0d1146454c1f98757ec420f14ab480c29dc8367e"
-TREE = "e457870982bb1b3092ad159e3d94a2a58d070a46"
-COUNT = 31253
-SIZE = 318229032
+ARCHIVE = ROOT / "assets/openharness-0.1.9.zip"
+COMMIT = "a0f8552c69d6d0b25d613af288823212a8b6b59a"
+TREE = "79cb3b98d94bbd52f6b8b88fdbb3c04957871bf9"
+COUNT = 452
+SIZE = 12142014
 
 
 def require(test, message):
@@ -83,7 +83,7 @@ def verify(archive=ARCHIVE, target=None):
         for item in entries:
             name = safe(item.filename)
             mode = item.external_attr >> 16
-            require(mode in (0o100644, 0o100755) and name.casefold() not in seen, name)
+            require((mode in (0o100644, 0o100755) or (mode == 0o120000 and name == ".agents/skills")) and name.casefold() not in seen, name)
             seen.add(name.casefold())
             data = z.read(item)
             index[name] = (mode, oid(data))
@@ -93,8 +93,8 @@ def verify(archive=ARCHIVE, target=None):
                 with file.open("xb") as fp:
                     fp.write(data)
                 if os.name != "nt":
-                    file.chmod(mode & 0o777)
-        require(tree_id(index) == TREE, "源码内容、路径或执行权限与 v1.0.3 不符")
+                    file.chmod(0o644 if mode==0o120000 else mode & 0o777)
+        require(tree_id(index) == TREE, "源码内容、路径或执行权限与 OpenHarness v0.1.9 不符")
         return index
 
 

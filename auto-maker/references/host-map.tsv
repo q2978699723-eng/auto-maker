@@ -1,51 +1,51 @@
 编号	候选源码入口（仓库相对路径）	工程判断与验收
-P01	gateway/owner_identity.py gateway/authz_mixin.py persistence/authority/bindings.py	识别个人、团队与租户，分别测试无身份、授权人和不同租户。
-P02	cli.py gateway/run_inbound.py agent/conversation_loop.py	按任务类型核实可达入口与执行循环，逐类走到业务终态。
-P03	agent/turn_final_response.py gateway/delivery.py agent/persisted_turn_receipt.py	区分生成、落盘、投递及业务成功，检查各自回执。
-P04	toolsets.py tools/schemas.py hermes_cli/config_defaults.py	对照可用能力、实际接线与本次开放范围，测试未启用能力。
-P05	gateway/run_inbound_consumer.py agent/turn_preflight.py cli.py	验证文本、附件、来源和空输入，拒绝未授权入口。
-P06	agent/conversation_loop.py agent/turn_tool_round.py agent/turn_finalizer.py	区别直接回答、查询、需审批动作及终止方式。
-P07	approval/clarify_gateway.py approval/human_wait.py tools/clarify_tool.py	澄清、批准、人工接管使用不同状态，补参不能视为批准。
-P08	agent/turn_liveness.py gateway/run_busy.py cron/cancellation.py	处理暂停、纠正、取消与已执行动作，检查恢复后无重复提交。
-P09	agent/turn_failure_copy.py agent/turn_finalizer.py agent/turn_explainers.py	区分终止、无结果、超时及失败，检查最终用户回执。
-P10	agent/turn_context.py agent/prompt_builder.py tools/arg_validation.py	校验上下文来源、业务必填项及缺项行为。
-P11	agent/system_prompt.py agent/context_pin.py agent/context_compressor.py	长会话检验固定约束、稳定前缀和压缩后保留项。
-P12	gateway/session.py gateway/session_identity.py persistence/conversation/sessions.py session_keys.py	绑定真实身份、profile、线程和会话，覆盖同名、切换、恢复与跨用户访问。
-P13	agent/context_references.py tools/results.py gateway/response_filters.py	分开测试过期、缺失、未接入、读取失败及确实无结果。
-P14	agent/memory_manager.py agent/memory_provider.py tools/memory_tool_store.py	检查允许存储的数据、敏感字段过滤、容量、查看和删除证据。
-P15	agent/background_review.py agent/memory_cron_retention.py approval/write_approval.py	区分手动、自动、后台提炼，验证拒绝与待审时没有写入。
-P16	tools/memory_tool.py tools/memory_tool_store.py agent/memory_manager_tools.py	验证更正、冲突、覆盖和并发更新。
-P17	tools/memory_tool.py agent/memory_provider.py session_retention.py	分别验证查看、移除、归档、持久化删除以及历史可见范围。
-P18	tools/registry.py tools/schemas.py toolsets.py agent/inline_tool_executors.py	新增或修改工具，核对注册、工具集、内联分支与未授权调用。
-P19	gateway/authz_mixin.py agent/tool_guardrails.py tools/calls.py	在真实业务处理器及服务端校验对象所有权，用两个租户交叉验证。
-P20	approval/gate.py approval/floors.py tools/approval.py	核对只读免确认范围与不可覆盖的禁止条件。
-P21	approval/human_wait.py approval/gateway_wait.py gateway/approval_actor.py approval/write_approval.py	将批准人、对象、参数、过期和一次性消费绑定到同一请求，测试拒绝和重放。
-P22	agent/redact.py tools/url_safety.py gateway/delivery.py	审查模型、工具、附件与通知的外发数据，检查日志无明文敏感字段。
-P23	tools/mcp_tool_discovery.py tools/connectors/__init__.py agent/memory_provider.py	核对数据源协议、读写权限与真实可用性。
-P24	agent/agent_runtime_credentials.py agent/secret_scope.py hermes_cli/auth.py	区分用户、模型和工具身份，验证更换端点、撤权与凭据边界。
-P25	tools/calls.py gateway/delivery_ledger.py agent/persisted_turn_receipt.py	分别验收已保存、已连接、读取有效、写入有业务回执。
-P26	session_retention.py persistence/housekeeping/maintenance.py agent/memory_cron_retention.py	按存储层核对过期、归档、删除和备份策略。
-P27	cron/jobs.py cron/scheduler_authority.py cron/scheduler_preflight.py	校验创建任务、后台执行和主动推进分别获得授权。
-P28	cron/jobs_time.py cron/occurrences.py cron/scheduler_tick.py	验证时区、夏令时、幂等键和重复触发。
-P29	cron/scheduler_delivery.py cron/delivery_queue.py gateway/chat_mute.py	区分执行与通知，两者分别测试静默期和送达回执。
-P30	cron/missed_runs.py cron/scheduler_bookkeeping.py cron/unreachable_retry.py	核对停机漏跑、失败恢复及不明副作用的回查策略。
-P31	hermes_cli/main.py gateway/run.py apps/desktop/package.json web/package.json	按交付端核对 CLI、网关、桌面和 Web 入口与接入控制。
-P32	Dockerfile docker-compose.yml hermes_platform/__init__.py terminal_backends/backends.py	明确主机、工作目录、容器和服务边界，按目标系统起停验证。
-P33	agent/activity_tracking.py gateway/run_active_work_verb.py hermes_cli/cli_status_bar_mixin.py	确认进度、审批、介入、失败可见性及停止后的状态。
-P34	agent/i18n.py agent/turn_final_response.py locales/zh.yaml	核对语言、格式、字段、错误文案与界面一致性。
-P35	agent/agent_init.py agent/turn_api_call.py agent/model_metadata.py	分别测试模型连通、工具调用和业务达成。
-P36	agent/iteration_budget.py agent/usage_pricing.py agent/output_budget_timeout.py	分别定义迭代次数、令牌、费用及等待上限，验证临界值。
-P37	agent/persisted_turn_receipt.py agent/turn_stop_gates.py tests/conftest.py	把终态、证据和不可破坏条件写成行为验收，避免用文件存在代替实测。
-P38	scripts/run_tests.sh scripts/check tests/conftest.py	定义上线阻断条件，记录失败与未测项目并阻止带病发布。
-P39	agent/tool_executor.py agent/inline_tool_executors.py tools/calls.py approval/gate.py	核实入口、内联、分派及业务端的强制权限检查与实际覆盖面。
-P40	approval/floors.py approval/gate.py approval/smart.py	定义禁止、确认、允许的优先级，运行冲突规则。
-P41	approval/gate.py approval/gateway_wait.py agent/tool_guardrails.py	校验异常、超时、无效回包时拒绝，断言业务处理器无副作用。
-P42	tools/arg_validation.py tools/registry.py gateway/authz_mixin.py	分别验证工具、角色、对象、字段范围，补充业务处理器路径。
-P43	agent/skills_index_delta.py agent/skill_preprocessing.py agent/system_prompt.py	检查常驻和按需内容、上下文大小与重载。
-P44	tools/delegate_task_tool.py agent/delegation_context.py persistence/authority/subagents.py	约束委派深度、工具继承、并发和总预算。
-P45	agent/subagents/results.py agent/subagents/redaction.py approval/provenance.py	子任务报告不授予批准权，测试伪称已批准时的拒绝路径。
-P46	agent/context_compressor_summary.py agent/context_compressor_durable.py agent/turn_context_compaction.py	压缩后重读政策和未结事项，核对工具调用与回执配对。
-P47	agent/retry_utils.py agent/turn_retry_state.py agent/iteration_budget.py cron/occurrences.py	分别设计超时、退避、重试次数、幂等和总迭代上限，禁止用调用总数代替重试控制。
-P48	tools/tool_output_limits.py tools/tool_result_storage.py agent/context_compressor_prune.py	验证大结果截断、持久化、摘要和再次读取时的授权。
-P49	agent/turn_usage.py persistence/conversation/usage.py gateway/delivery_ledger.py	核对指标分子分母、重复事件去重、责任人和复查周期。
-P50	tools/skill_ledger.py tools/skill_lock.py agent/curator.py	验证维护人、更新时间、审计、归档与锁定行为。
+P01	src/openharness/config/paths.py src/openharness/permissions/checker.py ohmo/session_storage.py	识别个人、团队与租户，分别测试无身份、授权人和不同租户。
+P02	src/openharness/cli.py src/openharness/engine/query.py src/openharness/services/cron.py	按任务类型核实可达入口与执行循环，逐类走到业务终态。
+P03	src/openharness/engine/messages.py src/openharness/tools/file_write_tool.py src/openharness/services/tool_outputs.py	区分生成、落盘、投递及业务成功，检查各自回执。
+P04	src/openharness/tools/__init__.py src/openharness/config/settings.py src/openharness/permissions/modes.py	对照可用能力、实际接线与本次开放范围，测试未启用能力。
+P05	src/openharness/ui/runtime.py src/openharness/ui/input.py src/openharness/channels/impl/base.py	验证文本、附件、来源和空输入，拒绝未授权入口。
+P06	src/openharness/engine/query.py src/openharness/tools/ask_user_question_tool.py	区别直接回答、查询、需审批动作及终止方式。
+P07	src/openharness/tools/ask_user_question_tool.py src/openharness/ui/permission_dialog.py src/openharness/permissions/checker.py	澄清、批准、人工接管使用不同状态，补参不能视为批准。
+P08	src/openharness/tasks/stop_task.py src/openharness/engine/query_engine.py	处理暂停、纠正、取消与已执行动作，检查恢复后无重复提交。
+P09	src/openharness/engine/query.py src/openharness/engine/stream_events.py src/openharness/ui/output.py	区分终止、无结果、超时及失败，检查最终用户回执。
+P10	src/openharness/prompts/context.py src/openharness/engine/messages.py	校验上下文来源、业务必填项及缺项行为。
+P11	src/openharness/prompts/system_prompt.py src/openharness/engine/query.py	长会话检验固定约束、稳定前缀和压缩后保留项。
+P12	src/openharness/services/session_backend.py src/openharness/services/session_storage.py ohmo/session_storage.py	绑定真实身份、profile、线程和会话，覆盖同名、切换、恢复与跨用户访问。
+P13	src/openharness/api/errors.py src/openharness/tools/base.py	分开测试过期、缺失、未接入、读取失败及确实无结果。
+P14	src/openharness/memory/manager.py ohmo/memory.py	检查允许存储的数据、敏感字段过滤、容量、查看和删除证据。
+P15	src/openharness/personalization/session_hook.py src/openharness/memory/manager.py	区分手动、自动、后台提炼，验证拒绝与待审时没有写入。
+P16	src/openharness/memory/search.py ohmo/memory.py	验证更正、冲突、覆盖和并发更新。
+P17	src/openharness/memory/memdir.py src/openharness/memory/search.py ohmo/memory.py	分别验证查看、移除、归档、持久化删除以及历史可见范围。
+P18	src/openharness/tools/__init__.py src/openharness/tools/base.py src/openharness/tools/bash_tool.py	新增或修改工具，核对注册、工具集、内联分支与未授权调用。
+P19	src/openharness/permissions/checker.py src/openharness/tools/file_edit_tool.py	在真实业务处理器及服务端校验对象所有权，用两个租户交叉验证。
+P20	src/openharness/permissions/modes.py src/openharness/permissions/checker.py	核对只读免确认范围与不可覆盖的禁止条件。
+P21	src/openharness/ui/permission_dialog.py src/openharness/engine/query.py src/openharness/permissions/checker.py	将批准人、对象、参数、过期和一次性消费绑定到同一请求，测试拒绝和重放。
+P22	src/openharness/prompts/context.py src/openharness/services/tool_outputs.py	审查模型、工具、附件与通知的外发数据，检查日志无明文敏感字段。
+P23	src/openharness/mcp/client.py src/openharness/channels/adapter.py	核对数据源协议、读写权限与真实可用性。
+P24	src/openharness/auth/storage.py src/openharness/api/provider.py src/openharness/auth/manager.py	区分用户、模型和工具身份，验证更换端点、撤权与凭据边界。
+P25	src/openharness/api/openai_client.py src/openharness/tools/file_write_tool.py	分别验收已保存、已连接、读取有效、写入有业务回执。
+P26	src/openharness/services/session_storage.py src/openharness/memory/paths.py	按存储层核对过期、归档、删除和备份策略。
+P27	src/openharness/services/cron_scheduler.py src/openharness/tools/cron_create_tool.py	校验创建任务、后台执行和主动推进分别获得授权。
+P28	src/openharness/services/cron.py src/openharness/tools/cron_toggle_tool.py	验证时区、夏令时、幂等键和重复触发。
+P29	src/openharness/services/cron_scheduler.py src/openharness/channels/adapter.py	区分执行与通知，两者分别测试静默期和送达回执。
+P30	src/openharness/services/cron_scheduler.py src/openharness/tools/cron_delete_tool.py	核对停机漏跑、失败恢复及不明副作用的回查策略。
+P31	src/openharness/cli.py src/openharness/ui/react_launcher.py frontend/terminal/src/App.tsx	按交付端核对 CLI、网关、桌面和 Web 入口与接入控制。
+P32	src/openharness/sandbox/session.py scripts/install.sh scripts/install.ps1 pyproject.toml	明确主机、工作目录、容器和服务边界，按目标系统起停验证。
+P33	src/openharness/engine/stream_events.py src/openharness/ui/protocol.py src/openharness/ui/runtime.py	确认进度、审批、介入、失败可见性及停止后的状态。
+P34	src/openharness/ui/output.py src/openharness/prompts/system_prompt.py	核对语言、格式、字段、错误文案与界面一致性。
+P35	src/openharness/api/provider.py src/openharness/api/openai_client.py src/openharness/engine/query.py	分别测试模型连通、工具调用和业务达成。
+P36	src/openharness/engine/cost_tracker.py src/openharness/engine/query_engine.py	分别定义迭代次数、令牌、费用及等待上限，验证临界值。
+P37	tests/test_engine/test_query_engine.py tests/test_tools/test_integration_flows.py	把终态、证据和不可破坏条件写成行为验收，避免用文件存在代替实测。
+P38	tests/test_permissions/test_checker.py tests/test_tools/test_bash_tool.py	定义上线阻断条件，记录失败与未测项目并阻止带病发布。
+P39	src/openharness/engine/query.py src/openharness/permissions/checker.py src/openharness/tools/base.py	核实入口、内联、分派及业务端的强制权限检查与实际覆盖面。
+P40	src/openharness/permissions/modes.py src/openharness/permissions/checker.py	定义禁止、确认、允许的优先级，运行冲突规则。
+P41	src/openharness/permissions/checker.py src/openharness/engine/query.py	校验异常、超时、无效回包时拒绝，断言业务处理器无副作用。
+P42	src/openharness/permissions/checker.py src/openharness/tools/__init__.py	分别验证工具、角色、对象、字段范围，补充业务处理器路径。
+P43	src/openharness/prompts/context.py src/openharness/skills/loader.py	检查常驻和按需内容、上下文大小与重载。
+P44	src/openharness/tools/agent_tool.py src/openharness/swarm/in_process.py	约束委派深度、工具继承、并发和总预算。
+P45	src/openharness/swarm/permission_sync.py src/openharness/permissions/checker.py	子任务报告不授予批准权，测试伪称已批准时的拒绝路径。
+P46	src/openharness/engine/messages.py src/openharness/services/session_storage.py	压缩后重读政策和未结事项，核对工具调用与回执配对。
+P47	src/openharness/api/errors.py src/openharness/engine/query.py	分别设计超时、退避、重试次数、幂等和总迭代上限，禁止用调用总数代替重试控制。
+P48	src/openharness/services/tool_outputs.py src/openharness/services/token_estimation.py	验证大结果截断、持久化、摘要和再次读取时的授权。
+P49	src/openharness/engine/cost_tracker.py src/openharness/api/usage.py	核对指标分子分母、重复事件去重、责任人和复查周期。
+P50	src/openharness/config/settings.py pyproject.toml scripts/install.sh	验证维护人、更新时间、审计、归档与锁定行为。

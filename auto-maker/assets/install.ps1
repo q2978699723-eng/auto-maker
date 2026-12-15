@@ -83,9 +83,9 @@ try {
         $name -match '^(con|prn|aux|nul|com[0-9]|lpt[0-9])$' -or
         $info.version -notmatch '^\d+\.\d+\.\d+$' -or !$info.files.ContainsKey('SKILL.md') -or
         !$info.files.ContainsKey('agents/openai.yaml')) { throw '安装清单无效' }
-    if (!$Uninstall -and !$Rollback -and ($info.files.ContainsKey('scripts/engineer.py') -or ($info.files.ContainsKey('scripts/core.py') -or $info.files.ContainsKey('scripts/chat.py')))) {
+    if (!$Uninstall -and !$Rollback -and ($info.files.ContainsKey('scripts/project.py') -or ($info.files.ContainsKey('scripts/core.py') -or $info.files.ContainsKey('scripts/chat.py')))) {
         if ($info.files.ContainsKey('scripts/project.py')) {
-            Write-Host '包含完整源码。工程管理用 Python 3.10+，运行上游宿主需 Python 3.14 和独立依赖。'
+            Write-Host '包含完整源码。工程管理用 Python 3.10+，OpenHarness 原生终端建议 Node.js 22 和 npm。'
         }
         $pythonReady = $false
         foreach ($bin in 'python3.14','python3.12','python3','python','py') {
@@ -106,7 +106,7 @@ try {
                 $code = 2
                 throw '业务运行需要 Python 3.10+ 和 sqlite3。建议安装 Python 3.12 并添加到 PATH'
             }
-            Write-Warning '工程模式需要 Python 3.10+ 和 sqlite3。建议安装 Python 3.14 并添加到 PATH。轻量构建可用。'
+            Write-Warning '工程模式需要 Python 3.10+ 和 sqlite3。建议安装 Python 3.12 并添加到 PATH。轻量构建可用。'
         }
     }
     $source = Join-Path $PSScriptRoot $name

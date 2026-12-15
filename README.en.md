@@ -1,16 +1,9 @@
-# Auto Maker 4.2.0
+# Auto Maker 5.0.0
 
-The primary engineering workflow starts from the complete Hermes Agent v1.0.3 source snapshot. It supports project-wide code changes, test receipts and source releases. Standalone Codex skill generation remains available. Each recipient can install the resulting business ZIP independently. Review the publisher's SHA-256 and the included code before installation.
+A Codex Skill for building business agents from a SPEC or P01–P50. It maps requirements onto the complete [OpenHarness v0.1.9](https://github.com/HKUDS/OpenHarness/releases/tag/v0.1.9) source tree. Review the proposed files, constraints and tests before approving changes. Keep the upstream terminal and setup wizard unless your requirements call for another client.
 
-Extract the release, open PowerShell 7 in the extracted directory, and run these commands.
+Download the builder ZIP and its checksum from [Releases](https://github.com/q2978699723-eng/auto-maker/releases). Extract it and run `pwsh -NoProfile -File ./install.ps1`. Use `-Upgrade` for an existing installation and `-Verify` to check it. Start a new Codex conversation and ask `$auto-maker Review SPEC.md against OpenHarness and wait for my approval before implementation.`
 
-```powershell
-pwsh -NoProfile -File ./install.ps1
-pwsh -NoProfile -File ./install.ps1 -Verify
-```
+To build from this repository with Python 3.10+ run `python -B scripts/restore_snapshot.py` and `python -B scripts/release.py dist`. The first step downloads the pinned GitHub archive and verifies its Git tree. The release ZIP embeds the complete snapshot. Use a dedicated Python environment for builds. See the [development instructions](README.md) and [project protocol](auto-maker/references/full-project.md).
 
-Sign in to a Codex client with local skills enabled. Start a new conversation and ask “$auto-maker Build a reusable ticket handoff assistant from pasted notes only. Ask for missing issues, never contact customers, and generate a tested team ZIP.”
-
-The default skills root is `$HOME/.agents/skills`. Pass the same `-InstallDir` for all operations when using a custom root. Use `-Upgrade` from a newer release, `-Rollback` for the latest backup, or `-Uninstall` to remove the installed copy. Backups are stored outside the skills root. Review release contents for sensitive data before sharing.
-
-See the [project guide](README.md) for examples, build commands, and the optional Python CLI. The CLI retains DSH preset and Python plugin workflows under `dsh-agent-builder`. Engineering mode turns 50 product decisions into code and tests with Codex. Project management needs Python 3.10+. Use Python 3.14 and the upstream dependency instructions to run the host. Its source snapshot is separate from any deployed service. Lightweight packages need only PowerShell 7 and Codex. Native Windows validation is still pending. See the [test report](docs/4.1完整源码验收.md) for the original full-source workflow. See [local agent setup](auto-maker/references/chat.md) for version 4.2.
+Customized agents ship as a deployment ZIP with a local wheel. Use the included installation steps in a fresh virtual environment, then run `oh setup` and `oh` or use `openh` on Windows PowerShell. Each user supplies their own credentials. Keep the previous environment for rollback. Legacy adapters in compat/v4 are excluded from the v5 release.

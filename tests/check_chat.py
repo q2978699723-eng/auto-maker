@@ -72,10 +72,9 @@ def exercise(tmp, archive, outputs):
     ps(tmp/"release/install.ps1","-InstallDir",skills)
     builder = skills/"auto-maker"
     project = tmp/"project"
-    py(builder/"scripts/project.py","init",project)
     source = project/"source"
     team = source/"team_agent"
-    team.mkdir()
+    team.mkdir(parents=True)
     shutil.copyfile(builder/"assets/chat/chat.py",team/"chat.py")
     shutil.copyfile(ROOT/"examples/team-notes/agent.json",team/"agent.json")
     ps(builder/"scripts/Build-Skill.ps1","-Spec",team/"agent.json","-AgentSource",source,"-OutDir",tmp/"dist")

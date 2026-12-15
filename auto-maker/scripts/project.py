@@ -9,6 +9,7 @@ import json
 import os
 import re
 import subprocess
+import shutil
 import sys
 import tempfile
 import zipfile
@@ -17,7 +18,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from engineer import PUBLIC, import_sheet, load, names, save, text
+from inputs import PUBLIC, import_sheet, load, names, save, text
 from snapshot import ARCHIVE, COMMIT, COUNT, ROOT, SIZE, TREE, member, oid, plain, put, require, safe, tree_id, verify
 
 REF = ROOT / "references"
@@ -41,7 +42,7 @@ def baseline(target=None):
     return index
 
 
-def new_project(project, answers):
+def new_project(project, answers, spec):
     require(not project.exists() and not project.is_symlink(), "请指定新的工程目录，已有项目不重复初始化")
     mapping = routes()
     items = {k: dict(answer="", accept="", task=[]) for k in mapping}
@@ -51,7 +52,12 @@ def new_project(project, answers):
     with tempfile.TemporaryDirectory(dir=project.parent, prefix=".source-") as tmp:
         stage = Path(tmp)/"project"
         stage.mkdir()
-        baseline(stage/"source")
+        baseline()
+        if spec:
+            from inputs import read
+            data=read(spec)
+            require(data.strip(),"SPEC 内容为空")
+            (stage/"SPEC.md").write_text(data,encoding="utf-8")
         save(stage/"product.json", dict(base=COMMIT, items=items, tasks={}))
         with (stage/"scope.tsv").open("w", encoding="utf-8-sig", newline="") as fp:
             writer = csv.writer(fp, delimiter="\t")
@@ -60,7 +66,7 @@ def new_project(project, answers):
                 writer.writerow([pid, question, " ".join(paths), hint])
         require(not project.exists(), "目标目录已存在")
         stage.rename(project)
-    print(f"{project} · {COUNT} 文件，{SIZE} 字节，50 个定义入口")
+    print(f"{project} · {COUNT} 个上游文件，50 个定位入口。确认计划后再展开源码")
 
 
 def validate(doc):
@@ -82,7 +88,7 @@ def validate(doc):
     for key, task in tasks.items():
         require(set(task) == {"kind", "change", "depends", "files", "checks"} and links[key],
                 f"任务缺字段或未关联定义 {key}")
-        require(task["kind"] in ("change", "reuse", "exclude"), key)
+        require(task["kind"] in ("change", "reuse", "config", "exclude", "pending"), key)
         text(task["change"], key)
         names(task["depends"], key + ".depends", empty=True)
         require(set(task["depends"]) <= tasks.keys(), f"{key} 前置缺失")
@@ -90,6 +96,8 @@ def validate(doc):
         names(task["files"], key + ".files", r".+")
         for path in task["files"]:
             safe(path)
+    require(not ({f for t in tasks.values() if t["kind"]=="change" for f in t["files"]} &
+                 {f for t in tasks.values() if t["kind"]=="exclude" for f in t["files"]}),"排除文件不能同时修改")
     return list(TopologicalSorter({k: v["depends"] for k, v in tasks.items()}).static_order()), links
 
 
@@ -113,7 +121,15 @@ def allowed_change(name, data):
     require(not lower[-1].startswith(".env") and not lower[-1].endswith((".pem", ".key", ".sqlite", ".db", ".pyc", ".log")),
             f"禁止私有文件 {name}")
     require(len(data) <= 32 * 1024 * 1024, f"变更文件超过 32 MiB，请独立核对并交付 {name}")
-    require(not PUBLIC.search(data.decode("utf-8", "ignore")), f"变更中疑似有本机路径或凭据 {name}")
+    content=data.decode("utf-8","ignore")
+    if PUBLIC.search(content):
+        from collections import Counter
+        with zipfile.ZipFile(ARCHIVE) as z:
+            old=z.read(name).decode("utf-8","ignore") if name in z.namelist() else ""
+        # Unchanged upstream samples are allowed. Scan all additional occurrences.
+        added=Counter(content.splitlines())-Counter(old.splitlines())
+        require(not PUBLIC.search("\n".join(added)) and not any("\n" in m.group() for m in PUBLIC.finditer(content)),
+                f"变更中疑似有本机路径或凭据 {name}")
 
 
 def inspect(project, doc, original):
@@ -123,6 +139,11 @@ def inspect(project, doc, original):
     editable = {name for t in doc["tasks"].values() if t["kind"] == "change" for name in t["files"]}
     result, changes = {}, {}
     seen = set()
+    for path in source.rglob("*"):
+        plain(path)
+        if path.is_file():
+            rel=path.relative_to(source).as_posix()
+            require(rel in original or rel in editable, f"未声明的文件 {rel}，依赖和缓存请放源码树外")
     for name in sorted(original.keys() | declared):
         require(name.casefold() not in seen, f"路径大小写冲突 {name}")
         seen.add(name.casefold())
@@ -130,6 +151,9 @@ def inspect(project, doc, original):
         data = path.read_bytes()
         default = original.get(name, (0o100644, ""))[0]
         mode = default if os.name == "nt" else (0o100755 if path.stat().st_mode & 0o111 else 0o100644)
+        if default==0o120000:
+            require(oid(data)==original[name][1],"禁止修改上游链接")
+            mode=default
         result[name] = (mode, oid(data))
         if result[name] != original.get(name):
             require(name in editable, f"改动未关联开发任务 {name}")
@@ -137,11 +161,11 @@ def inspect(project, doc, original):
                     f"不得移除或替换原有许可 {name}")
             allowed_change(name, data)
             changes[name] = data
-    require(changes, "没有产生源码变更，不能交付空改造")
+
     for key, task in doc["tasks"].items():
         if task["kind"] == "change":
             require(changes.keys() & set(task["files"]), f"任务 {key} 无实际变更")
-    require(any(t["kind"] == "change" for t in doc["tasks"].values()), "需要至少一个实际改造任务")
+
     tree = tree_id(result)
     fingerprint = hashlib.sha256((tree + json.dumps(doc, sort_keys=True)).encode()).hexdigest()
     return result, changes, tree, fingerprint
@@ -161,10 +185,11 @@ def evidence(project, name, command, fingerprint, timeout):
         allowed = {"PATH", "LANG", "LANGUAGE", "LC_ALL", "LC_CTYPE", "SYSTEMROOT", "COMSPEC",
                    "PATHEXT", "WINDIR", "PROGRAMFILES", "PROGRAMFILES(X86)", "SYSTEMDRIVE"}
         env = {k: v for k,v in os.environ.items() if k.upper() in allowed}
-        env.update(HOME=temp, USERPROFILE=temp, HERMES_HOME=str(Path(temp)/"profile"),
-                   HERMES_RUNTIME_DIR=str(Path(temp)/"runtime"), TMPDIR=temp, TEMP=temp, TMP=temp,
+        env.update(HOME=temp, USERPROFILE=temp, TMPDIR=temp, TEMP=temp, TMP=temp,
                    PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1")
-        proc = subprocess.run(command, cwd=project/"source", env=env, timeout=timeout, check=False)
+        clean=Path(temp)/"source"
+        shutil.copytree(project/"source",clean)
+        proc = subprocess.run(command, cwd=clean, env=env, timeout=timeout, check=False)
     require(proc.returncode == 0, f"{name} 未通过，退出 {proc.returncode}")
     save(path, dict(fingerprint=fingerprint, check=name, exit=0))
     print(f"{name} 退出 0，已记录 {fingerprint}")
@@ -216,15 +241,20 @@ def export(project, version, checks, report, state):
         (stage/"source.diff").write_bytes("".join(diff(changes)).encode())
         save(stage/"receipt.json", dict(upstream=COMMIT, tree=tree, files=len(index), changed=sorted(changes),
                                         checks=sorted(checks), fingerprint=fingerprint, sha256=digest))
+        from distribution import build
+        build(stage,package,version,changes)
         stage.rename(dest)
     print(dest/package.name, len(index), digest)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("action", choices=["verify", "init", "plan", "status", "test", "export"])
+    ap.add_argument("action", choices=["verify", "init", "view", "plan", "approve", "status", "test", "export"])
     ap.add_argument("project", type=Path, nargs="?")
     ap.add_argument("--answers", type=Path)
+    ap.add_argument("--spec",type=Path)
+    ap.add_argument("--path")
+    ap.add_argument("--digest")
     ap.add_argument("--check")
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("--version")
@@ -237,19 +267,50 @@ def main():
     if args.action == "verify":
         print("Git tree", TREE, "文件", len(baseline()), "字节", SIZE)
         return
+    if args.action=="view":
+        require(args.path in baseline(),"请用 --path 指定 scope.tsv 对应的文件")
+        with zipfile.ZipFile(ARCHIVE) as z:
+            print(z.read(args.path).decode("utf-8"))
+        return
     require(args.project, "需要工程路径")
     project = args.project.absolute()
     if args.action == "init":
-        return new_project(project, args.answers)
+        return new_project(project, args.answers, args.spec)
     plain(project)
     doc = load(member(project, "product.json"))
     order, links = validate(doc)
     report = render(doc, order, links)
-    if args.action == "plan":
-        print(report)
+    original=baseline()
+    for task in doc["tasks"].values():
+        if task["kind"] in ("reuse","config"):
+            require(set(task["files"]) <= original.keys(),"复用或配置项必须对应上游真实文件")
+    spec=project/"SPEC.md"
+    spec_hash=hashlib.sha256(member(project,"SPEC.md").read_bytes()).hexdigest() if os.path.lexists(spec) else ""
+    digest=hashlib.sha256((spec_hash+json.dumps(doc,sort_keys=True)).encode()).hexdigest()
+    if args.action=="plan":
+        print(report,"\n计划 SHA-256",digest)
         return
-    original = baseline()
+    approved=project/"approval.json"
+    if args.action=="approve":
+        require(args.digest==digest,"计划摘要不匹配，请重新审阅")
+        require(all(t["kind"]!="pending" for t in doc["tasks"].values()),"有未决任务，先明确范围")
+        require(not os.path.lexists(approved) or plain(approved) and approved.is_file(),"拒绝异常批准路径")
+        source=project/"source"
+        if not os.path.lexists(source):
+            with tempfile.TemporaryDirectory(dir=project) as tmp:
+                initial=Path(tmp)/"source"
+                baseline(initial)
+                initial.rename(source)
+        else:
+            plain(source)
+            require(source.is_dir() and approved.exists(),"拒绝接管外部源码")
+        save(approved,dict(digest=digest))
+        print("已记录确认。仅修改 change 范围内的文件。")
+        return
+    require(approved.exists() and load(member(project,"approval.json"))==dict(digest=digest),
+            "方案尚未确认或已变化，请重新提交计划并取得确认")
     state = inspect(project, doc, original)
+    state=(*state[:3],hashlib.sha256((digest+state[3]).encode()).hexdigest())
     checks = {name for task in doc["tasks"].values() for name in task["checks"]}
     if args.action == "status":
         print("改动", sorted(state[1]), "待核对测试", sorted(checks), "源码树", state[2])

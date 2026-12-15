@@ -667,7 +667,7 @@ def verify_agent_dir(root: Path, timeout: int = 120) -> List[AgentCheckResult]:
     if tests.is_dir():
         try:
             proc = subprocess.run(
-                [sys.executable, "-m", "pytest", "-q", "tests"],
+                [sys.executable, "-m", "pytest", "-q", "--confcutdir=tests", "tests"],
                 cwd=str(root), capture_output=True, text=True, timeout=timeout,
                 encoding="utf-8", errors="replace",
             )

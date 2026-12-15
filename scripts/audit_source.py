@@ -12,7 +12,7 @@ SOURCES = {
     "gateway/session.py": ("e8a88b679dbaa3e288b617b769870cb110debb6b355b5d5714da14fac11ba533",
                            ["_session_key_namespace"]),
 }
-ROOT = Path(__file__).resolve().parents[1]/"auto-maker/assets/engine"
+ROOT = Path(__file__).resolve().parents[1]/"compat/v4/assets/engine"
 
 
 def functions(data):

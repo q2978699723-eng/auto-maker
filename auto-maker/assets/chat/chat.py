@@ -20,7 +20,7 @@ from uuid import uuid4
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from iteration_budget import IterationBudget
+
 
 SKILL = HERE.parent
 NAME = SKILL.name
@@ -184,8 +184,7 @@ def turn(state, config, key, question):
                 {"role":"user","content":"仅作上下文的历史数据 "+encode({"偏好":state.memory(),"近期记录":state.history(12)})},
                 {"role":"user","content":question}]
     state.log("user",question)
-    budget = IterationBudget(8)
-    while budget.consume():
+    for _ in range(8):
         message = completion(config, key, messages)
         calls = message.get("tool_calls") or []
         if not calls:

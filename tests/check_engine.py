@@ -61,6 +61,11 @@ def run(base, args):
         archive.extractall(release)
     install("安装构建器", release, *(["-Upgrade"] if args.previous else []))
     install("构建器校验", release, "-Verify")
+    # Legacy v4 port stays in the repository for compatibility testing only.
+    legacy=Path(__file__).resolve().parents[1]/"compat/v4"
+    shutil.copytree(legacy/"assets/engine",skill/"assets/engine")
+    for tool in ("engineer.py","prove.py"):
+        shutil.copyfile(legacy/"scripts"/tool,skill/"scripts"/tool)
     survey = release/"50项产品定义.csv"
     with survey.open(encoding="utf-8-sig", newline="") as f:
         table = list(csv.reader(f))

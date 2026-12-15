@@ -12,11 +12,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ("SKILL.md", "agents/openai.yaml", "assets/install.ps1",
            "references/build.md", "references/decisions.md", "scripts/Build-Skill.ps1",
-           "references/engineering.md", "references/questions.json",
-           "assets/engine/core.py", "assets/engine/NOTICE.txt",
-           "scripts/engineer.py", "scripts/prove.py",
+           "references/questions.json",
+           "scripts/inputs.py", "scripts/distribution.py",
            "scripts/project.py", "scripts/snapshot.py", "references/full-project.md",
-           "references/host-map.tsv", "assets/chat/chat.py", "references/chat.md", "assets/hermes-agent-1.0.3.zip")
+           "references/host-map.tsv", "assets/chat/chat.py", "references/chat.md", "assets/openharness-0.1.9.zip")
 DOCS = ("新主机快速安装指南.md", "LICENSE")
 
 

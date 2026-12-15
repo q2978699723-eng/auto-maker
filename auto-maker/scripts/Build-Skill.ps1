@@ -112,8 +112,6 @@ if ($AgentSource) {
         [void][IO.Directory]::CreateDirectory($scripts)
         $mapping = @{
             'team_agent/chat.py' = 'scripts/chat.py'
-            'agent/iteration_budget.py' = 'scripts/iteration_budget.py'
-            'LICENSE' = 'assets/NOTICE.txt'
         }
         foreach ($entry in $mapping.GetEnumerator()) {
             $origin = Get-Item -LiteralPath (Join-Path $AgentSource $entry.Key)

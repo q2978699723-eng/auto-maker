@@ -1,4 +1,4 @@
-"""Verify a v1.0.3 ZIP independently with Git's own tree writer, without a checkout."""
+"""Verify a OpenHarness v0.1.9 ZIP independently with Git's own tree writer, without a checkout."""
 import argparse
 import hashlib
 import os
@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import zipfile
 
-EXPECTED = "e457870982bb1b3092ad159e3d94a2a58d070a46"
+EXPECTED = "79cb3b98d94bbd52f6b8b88fdbb3c04957871bf9"
 
 
 def verify(archive, manifest=None):
@@ -22,7 +22,7 @@ def verify(archive, manifest=None):
                 raise ValueError(name)
             seen.add(name.casefold())
             mode = item.external_attr >> 16
-            if mode not in (0o100644, 0o100755):
+            if mode not in (0o100644, 0o100755) and (mode,name)!=(0o120000,".agents/skills"):
                 raise ValueError(name)
             data = src.read(item)
             sha = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
@@ -35,7 +35,7 @@ def verify(archive, manifest=None):
         git("init", "-q", "--bare", "--object-format=sha1")
         git("update-index", "-z", "--index-info", data=("\0".join(records)+"\0").encode())
         tree = git("write-tree", "--missing-ok")
-    if tree != EXPECTED or len(records) != 31253:
+    if tree != EXPECTED or len(records) != 452:
         raise ValueError(f"unexpected Git tree {tree}, {len(records)} files")
     if manifest:
         with manifest.open("x", encoding="utf-8", newline="\n") as fp:
