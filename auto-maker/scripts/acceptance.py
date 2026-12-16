@@ -11,6 +11,7 @@ import tempfile
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from harness import business_changes
 from inputs import load, save
 from snapshot import member, plain, require
 
@@ -26,6 +27,7 @@ def record(root, relative):
 
 
 def progress(project, doc, changes, fingerprint):
+    changes = business_changes(changes)
     result = {}
     for key, task in doc["tasks"].items():
         changed = sorted(set(changes).intersection(task["files"]))
@@ -44,9 +46,9 @@ def progress(project, doc, changes, fingerprint):
 def required(doc):
     checks = {}
     for task, row in doc["tasks"].items():
-        if row["kind"] in ("config", "change"):
+        if row["kind"] in ("config", "change", "reuse"):
             for name in row["checks"]:
-                require(name not in checks, f"改码和配置任务不能共用同一验收名 {name}")
+                require(name not in checks, f"实施任务不能共用同一验收名 {name}")
                 checks[name] = task
     return checks
 
@@ -60,7 +62,7 @@ def run_case(install, case, output):
     sys.path.insert(0, str(install))
     import openharness
     require(Path(openharness.__file__).resolve().is_relative_to(install), "验收环境加载了其他版本")
-    fn = runpy.run_path(str(case))["check"]
+    suite = runpy.run_path(str(case))
     hits = set()
 
     def trace(frame, event, arg):
@@ -72,19 +74,24 @@ def run_case(install, case, output):
             if source.is_relative_to(install):
                 hits.add(source.relative_to(install).as_posix())
 
-    sys.setprofile(trace)
-    try:
-        expected, observed = fn()
-    finally:
-        sys.setprofile(None)
-    require(hits, "用例未调用已安装的候选程序")
-    require(expected is not None and type(observed) is type(expected) and observed == expected,
-            "业务预期和实测结果不一致")
-    save(output, sorted(hits))
+    evidence = {}
+    for key in ("check", "fallback"):
+        hits.clear()
+        require(callable(suite.get(key)), f"缺少业务用例 {key}()")
+        sys.setprofile(trace)
+        try:
+            expected, observed = suite[key]()
+        finally:
+            sys.setprofile(None)
+        require(hits, f"{key} 未调用已安装的候选程序")
+        require(expected is not None and type(observed) is type(expected) and observed == expected,
+                f"{key} 业务预期和实测结果不一致")
+        evidence[key] = sorted(hits)
+    save(output, evidence)
 
 
 def accept(project, doc, state, name, version, timeout):
-    require(name in required(doc) and timeout > 0, "请指定改码或配置任务的 --check 和正超时秒数")
+    require(name in required(doc) and timeout > 0, "请指定实施任务的 --check 和正超时秒数")
     folder = project / "acceptance"
     folder.mkdir(exist_ok=True)
     plain(folder)
@@ -121,9 +128,9 @@ def accept(project, doc, state, name, version, timeout):
         hits = load(output)
     task = required(doc)[name]
     eligible = {p[4:] for p in doc["tasks"][task]["files"] if p.startswith("src/openharness/")
-                and p.endswith(".py") and (p in state[1] or doc["tasks"][task]["kind"] == "config")}
+                and p.endswith(".py") and (p in business_changes(state[1]) or doc["tasks"][task]["kind"] != "change")}
     if eligible:
-        require(eligible.intersection(hits), "验收没有经过该任务的目标模块")
+        require(all(eligible.intersection(v) for v in hits.values()), "正常或异常验收没有经过该任务的目标模块")
     save(proof, dict(check=name, task=task, fingerprint=state[-1], case_sha256=sha(data),
                      wheel_sha256=digest, modules=hits))
     print(f"{name} 业务用例通过，候选 wheel {digest}")
@@ -134,7 +141,7 @@ def outstanding(project, doc, fingerprint, wheel):
     for name, task in required(doc).items():
         row = record(project, f"acceptance/{name}.json")
         if (not wheel or row.get("fingerprint") != fingerprint or row.get("wheel_sha256") != wheel
-                or row.get("task") != task or row.get("check") != name or not row.get("modules")
+                or row.get("task") != task or row.get("check") != name or set(row.get("modules") or ()) != {"check", "fallback"}
                 or not (project / f"cases/{name}.py").is_file()
                 or row.get("case_sha256") != sha(case_file(project, name).read_bytes())):
             missing.append(name)

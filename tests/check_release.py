@@ -122,7 +122,7 @@ def main(base):
     invoke("异目录同名",entry,"-InstallDir",duplicate.parent,rc=4)
     old = runtime/"SKILL.md"
     original = old.read_bytes()
-    old.write_bytes(original.replace(b'5.1.0',b'4.0.0'))
+    old.write_bytes(original.replace(b'5.2.0',b'4.0.0'))
     note = runtime/"local-note.txt"
     note.write_text("preserve")
     invoke("未显式升级",entry,rc=4)
@@ -137,7 +137,7 @@ def main(base):
 param($Installer,$Live)
 function Get-FileHash {
     param($LiteralPath,$Algorithm)
-    if (($LiteralPath -eq $Live) -and ([IO.File]::ReadAllText($Live).Contains('5.1.0'))) {
+    if (($LiteralPath -eq $Live) -and ([IO.File]::ReadAllText($Live).Contains('5.2.0'))) {
         throw 'simulated final read failure'
     }
     Microsoft.PowerShell.Utility\Get-FileHash -LiteralPath $LiteralPath -Algorithm $Algorithm

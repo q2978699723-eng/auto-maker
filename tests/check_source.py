@@ -26,6 +26,13 @@ def exercise(tmp):
     def tool(action,*args,**kw):
         return call(sys.executable,"-I","-B","-X","utf8",driver,action,project,*args,**kw)
     def plan():
+        cases=json.loads(tool("design"))
+        for name,row in cases.items():
+            row.update(setup="empty sandbox", input="invoke "+name, expected="read back random bytes",
+                       fault="file parent is a file",fallback="refuse and preserve parent",evidence="compare disk bytes")
+        cases["read"].update(input="read sample.txt",fault="read absent path",
+                             expected="return the exact nonce",fallback="error without creating file")
+        (project/"testplan.json").write_text(json.dumps(cases),encoding="utf8")
         return re.search(r"SHA-256 ([a-f0-9]{64})",tool("plan")).group(1)
     spec=tmp/"需求.md"
     spec.write_text("Keep the default UI",encoding="utf8")
@@ -34,18 +41,25 @@ def exercise(tmp):
     assert not source.exists()
     cfg=project/"product.json"
     doc=json.loads(cfg.read_text(encoding="utf8"))
-    task=dict(kind="reuse",change="Keep upstream behavior",files=["src/openharness/cli.py"],depends=[],checks=["native"])
+    task=dict(kind="reuse",change="Keep upstream behavior",files=["src/openharness/tools/file_read_tool.py"],depends=[],checks=["read"])
     doc["tasks"]={"defaults":task}
     for item in doc["items"].values():
         item.update(answer="Use OpenHarness defaults",accept="Keep native CLI",task=["defaults"])
     def save():
         cfg.write_text(json.dumps(doc),encoding="utf8")
     save()
-    tool("approve","--digest","wrong",fail=True)
+    tool("plan",fail=True)
+    (project/"testplan.json").write_text(tool("design"),encoding="utf8")
+    tool("plan",fail=True)
+    digest=plan()
+    cases=project/"testplan.json"
+    cases.write_text(cases.read_text().replace("empty sandbox","new sandbox"))
+    tool("approve","--digest",digest,fail=True)
     tool("export","--version","1.0.0",fail=True)
     assert not source.exists()
     tool("approve","--digest",plan())
-    assert "[]" in tool("status")
+    standard = set(json.loads(tool("status"))["changed"])
+    assert len(standard)==7
     tool("export","--version","1.0.0",fail=True)
     target="src/openharness/tools/file_write_tool.py"
     path=source/target
@@ -63,9 +77,12 @@ def exercise(tmp):
     save()
     tool("status",fail=True)
     tool("approve","--digest",plan())
+    assert json.loads(tool("status"))["tasks"]["write"]["needs_code"]
     path.write_bytes(data.replace(b'Wrote {path}', b'VerifiedWrite {path}'))
     tool("test","--check","native","--",sys.executable,"-c","raise SystemExit(1)",fail=True)
     def native():
+        tool("test","--check","read","--",sys.executable,"-B","-c",
+             "from openharness.tools.file_read_tool import FileReadTool;assert FileReadTool.name=='read_file'")
         tool("test","--check","native","--",sys.executable,"-I","-B","-c",
              "import sys,pytest;sys.path[:0]=['src','.'];sys.exit(pytest.main(['-q','tests/test_engine/test_query_engine.py::test_query_engine_executes_tool_calls','tests/test_permissions/test_checker.py']))")
     native()
@@ -90,10 +107,16 @@ def exercise(tmp):
     tool("preview","--version","1.0.0")
     folder=project/"cases"
     folder.mkdir()
+    shutil.copyfile(Path(__file__).parent/"fixtures/accept_read.py",folder/"read.py")
+    tool("accept","--version","1.0.0","--check","read")
     case=folder/"native.py"
     case.write_text("def check(): return (True, True)")
     tool("accept","--version","1.0.0","--check","native",fail=True)
     shutil.copyfile(Path(__file__).parent/"fixtures/accept_write.py",case)
+    original_case = case.read_bytes()
+    case.write_bytes(original_case + b"\ndef fallback(): return (True,True)\n")
+    tool("accept","--version","1.0.0","--check","native",fail=True)
+    case.write_bytes(original_case)
     tool("accept","--version","1.0.0","--check","native")
     case.write_bytes(case.read_bytes()+b"\n")
     tool("export","--version","1.0.0",fail=True)
@@ -105,8 +128,9 @@ def exercise(tmp):
     proof = [json.loads(line) for line in (release/"runtime.jsonl").read_text().splitlines()]
     assert any(case.get("case")=="reject" and case["errors"]==[True] for case in proof)
     with zipfile.ZipFile(release/"source-1.0.0.zip") as final, zipfile.ZipFile(skill/"assets/openharness-0.1.9.zip") as orig:
-        assert len(final.namelist())==452 and set(final.namelist())==set(orig.namelist())
-        assert [n for n in final.namelist() if final.read(n)!=orig.read(n)]==[target]
+        assert len(final.namelist())==453 and set(final.namelist())==set(orig.namelist())|standard
+        assert {n for n in orig.namelist() if final.read(n)!=orig.read(n)}==standard.intersection(orig.namelist())
+        assert b"VerifiedWrite" in final.read(target)
     with zipfile.ZipFile(release/"deploy-1.0.0.zip") as z:
         z.extractall(tmp/"delivery")
     wheel=next((tmp/"delivery").glob("*.whl"))
@@ -124,6 +148,7 @@ def exercise(tmp):
     launch=dict(env,PATH=str(binary)+os.pathsep+env["PATH"])
     for cli in ["oh","openh"]:
         call(binary/(cli+".exe" if os.name=="nt" else cli),"--help",extra=launch)
+    print(call(python,"-I","-B",skill/"scripts/check_harness.py",extra=launch))
     print(call(python,"-B",Path(__file__).with_name("check_loop.py").resolve(),extra=launch))
     orphan = "src/openharness/permissions/checker.py"
     doc["tasks"]["guard"] = dict(kind="change", change="Exercise policy gate",

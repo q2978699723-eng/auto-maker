@@ -4,7 +4,7 @@
 
 ## 安装 Auto Maker
 
-推荐从 [GitHub Releases](https://github.com/q2978699723-eng/auto-maker/releases) 选择 v5.1.0 的 auto-maker-5.1.0.zip 和同名 .sha256。也可以在 PowerShell 7 直接从 main 构建。需要 Git、Python 3.10+ 和网络。首次取回固定提交的所有 452 个文件，构建前校验整棵 Git 树。
+推荐从 [GitHub Releases](https://github.com/q2978699723-eng/auto-maker/releases) 选择 v5.2.0 的 auto-maker-5.2.0.zip 和同名 .sha256。也可以在 PowerShell 7 直接从 main 构建。需要 Git、Python 3.10+ 和网络。首次取回固定提交的所有 452 个文件，构建前校验整棵 Git 树。
 
 ```powershell
 git clone --depth 1 https://github.com/q2978699723-eng/auto-maker.git auto-maker-v5
@@ -14,16 +14,20 @@ python -B scripts/restore_snapshot.py
 if ($LASTEXITCODE) { throw '源码校验失败' }
 python -B scripts/release.py dist
 if ($LASTEXITCODE) { throw '打包失败' }
-Expand-Archive ./dist/auto-maker-5.1.0.zip ./package
+Expand-Archive ./dist/auto-maker-5.2.0.zip ./package
 pwsh -NoProfile -File ./package/install.ps1
 pwsh -NoProfile -File ./package/install.ps1 -Verify
 ```
 
 macOS 上可用 python3 替换 python。升级已安装的旧版时给安装命令追加 -Upgrade。安装 Skill 不会修改现有 Agent、模型凭据或会话。源码仓库中的 ZIP 由构建步骤生成，发布包已内置全量源码。
 
+## 5.2 的验收变化
+
+确认前根据 SPEC、50 项定义和源码设计正常与异常用例。确认后在新项目应用执行回执改动，保留原生终端。预览和导出都会安装候选 wheel，回放真实引擎、文件工具和非交互命令行。审批拒绝、工具超时、空搜索、无调用和只读都不能证明写入。复用、配置及改码用例都要独立检查正常结果和故障兜底。回放使用模拟模型，实际服务仍需联调。完整步骤见[工程流程](auto-maker/references/full-project.md)。
+
 ## 已有项目
 
-使用[工程流程](auto-maker/references/full-project.md)中的 review 检查旧计划、范围和实际交付 ZIP。先分任务开发、测试，使用 preview 生成试用包。对改码和配置的业务用例运行 accept，在候选 wheel 验收通过后才能正式导出。平台、终端和安装方式变化不自动减少业务要求。5.0.x 项目保留原始文件，旧测试证据需重跑。
+使用[工程流程](auto-maker/references/full-project.md)中的 review 检查旧计划、范围和实际交付 ZIP。先分任务开发、测试，使用 preview 生成试用包。对复用、改码和配置的业务用例运行 accept，在候选 wheel 验收通过后才能正式导出。平台、终端和安装方式变化不自动减少业务要求。5.0 和 5.1 项目在独立目录迁移，保留原始文件，旧测试证据需重跑。
 
 ## 第一次使用
 
@@ -47,8 +51,8 @@ python -m pip install hatchling "openharness-ai==0.1.9" pytest pytest-asyncio Py
 python -B scripts/restore_snapshot.py
 python -B scripts/check_git_tree.py auto-maker/assets/openharness-0.1.9.zip
 python -B scripts/release.py dist
-python -B tests/check_release.py dist/auto-maker-5.1.0.zip
-python -B tests/check_source.py dist/auto-maker-5.1.0.zip
+python -B tests/check_release.py dist/auto-maker-5.2.0.zip
+python -B tests/check_source.py dist/auto-maker-5.2.0.zip
 ```
 
 [整包回归](tests/check_source.py)在临时项目验证确认、变更范围、旧证据失效、真实 wheel 构建和命令入口。[工具回归](tests/check_loop.py)使用模拟模型与真实工具，覆盖拒绝、失败、修改、回读和复测。用户的真实 API、终端交互、业务连接和最终成功率仍需单独验证。

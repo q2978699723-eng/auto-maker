@@ -18,6 +18,8 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from harness import overlay
+from scenarios import design, validate_cases
 from acceptance import accept, outstanding, progress, required, sha
 from inputs import PUBLIC, import_sheet, load, names, save, text
 from snapshot import ARCHIVE, COMMIT, COUNT, ROOT, SIZE, TREE, member, oid, plain, put, require, safe, tree_id, verify
@@ -144,9 +146,9 @@ def inspect(project, doc, original):
         plain(path)
         if path.is_file():
             rel=path.relative_to(source).as_posix()
-            require(rel in original or rel in editable, f"未声明的文件 {rel}，依赖和缓存请放源码树外")
-    for name in sorted(original.keys() | declared):
-        if name not in original and not os.path.lexists(source/name):
+            require(rel in original or rel in overlay() or rel in editable, f"未声明的文件 {rel}，依赖和缓存请放源码树外")
+    for name in sorted(original.keys() | declared | overlay().keys()):
+        if name not in original and name not in overlay() and not os.path.lexists(source/name):
             continue
         require(name.casefold() not in seen, f"路径大小写冲突 {name}")
         seen.add(name.casefold())
@@ -158,8 +160,10 @@ def inspect(project, doc, original):
             require(oid(data)==original[name][1],"禁止修改上游链接")
             mode=default
         result[name] = (mode, oid(data))
+        if name in overlay() and name not in editable:
+            require(data == overlay()[name] and mode == default, f"执行回执基线不匹配，请审查或迁移 {name}")
         if result[name] != original.get(name):
-            require(name in editable, f"改动未关联开发任务 {name}")
+            require(name in editable or name in overlay(), f"改动未关联开发任务 {name}")
             require(Path(name).name.lower() not in ("license", "license.md", "license.txt", "notice", "notice.txt"),
                     f"不得移除或替换原有许可 {name}")
             allowed_change(name, data)
@@ -245,7 +249,8 @@ def export(project, version, doc, report, state, preview):
         wheel, deploy = build(stage, package, version, changes, preview)
         pending = outstanding(project, doc, fingerprint, wheel)
         require(preview or not pending, f"缺少匹配当前 wheel 的业务验收 {pending}，先 preview 和 accept")
-        save(stage/"receipt.json", dict(upstream=COMMIT, tree=tree, files=len(index), changed=sorted(changes),
+        save(stage/"receipt.json", dict(harness_sha256=sha((stage/"harness.jsonl").read_bytes()),
+            upstream=COMMIT, tree=tree, files=len(index), changed=sorted(changes),
             checks=sorted(checks), fingerprint=fingerprint, sha256=digest, tasks=matrix,
             stage="candidate" if preview else "release", wheel_sha256=wheel,
             package_sha256=sha(deploy.read_bytes()), pending_acceptance=pending))
@@ -264,12 +269,13 @@ def review(project, doc, original, digest, package):
             files[path.relative_to(source).as_posix()] = oid(path.read_bytes())
     changed = {k for k, value in files.items() if original.get(k, (0, None))[1] != value}
     allowed = {n for t in doc["tasks"].values() if t["kind"] == "change" for n in t["files"]}
-    result = dict(approved=(project/"approval.json").exists() and
+    standard = {k for k,v in overlay().items() if files.get(k)==oid(v)}
+    result = dict(receipts_missing=sorted(overlay().keys()-standard), approved=(project/"approval.json").exists() and
                   load(member(project,"approval.json")) == dict(digest=digest),
-                  changed=sorted(changed), outside_plan=sorted(changed-allowed),
+                  changed=sorted(changed), outside_plan=sorted(changed-allowed-standard),
                   missing_source=sorted(original.keys()-files.keys()),
                   no_file_change=[k for k,t in doc["tasks"].items() if
-                                  t["kind"]=="change" and not changed.intersection(t["files"])],
+                                  t["kind"]=="change" and not (changed-standard).intersection(t["files"])],
                   checks_without_record=sorted({n for t in doc["tasks"].values() for n in t["checks"]
                                                 if not (project/"evidence"/(n+".json")).is_file()}))
     if package:
@@ -290,7 +296,7 @@ def review(project, doc, original, digest, package):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("action", choices=["verify", "init", "view", "plan", "approve", "review", "status", "test", "preview", "accept", "export"])
+    ap.add_argument("action", choices=["verify", "init", "view", "design", "plan", "approve", "review", "status", "test", "preview", "accept", "export"])
     ap.add_argument("project", type=Path, nargs="?")
     ap.add_argument("--answers", type=Path)
     ap.add_argument("--spec",type=Path)
@@ -329,6 +335,19 @@ def main():
     spec=project/"SPEC.md"
     spec_hash=hashlib.sha256(member(project,"SPEC.md").read_bytes()).hexdigest() if os.path.lexists(spec) else ""
     digest=hashlib.sha256((spec_hash+json.dumps(doc,sort_keys=True)).encode()).hexdigest()
+    template = design(doc, links)
+    if args.action == "design":
+        print(json.dumps(template, ensure_ascii=False, indent=2))
+        return
+    if args.action != "review" or os.path.lexists(project/"testplan.json"):
+        require(os.path.lexists(project/"testplan.json"), "请运行 design 并填写 testplan.json")
+        cases = load(member(project,"testplan.json"))
+        validate_cases(cases, template)
+        changes = {k:sha(v) for k,v in overlay().items()}
+        digest = sha((digest+json.dumps([cases,changes],sort_keys=True)).encode())
+        report += "\n## 通用执行回执改动\n\n按轮校验权限、调用与回读，延后显示最终答复。非交互确认默认拒绝。\n"
+        report += "\n".join("- "+k for k in changes)
+        report += "\n\n## 用例设计\n\n"+json.dumps(cases, ensure_ascii=False, indent=2)+"\n"
     if args.action=="review":
         return review(project, doc, original, digest, args.package)
     if args.action in ("preview", "accept", "export"):
@@ -347,10 +366,14 @@ def main():
             with tempfile.TemporaryDirectory(dir=project) as tmp:
                 initial=Path(tmp)/"source"
                 baseline(initial)
+                for name, data in overlay().items():
+                    (initial/name).write_bytes(data)
                 initial.rename(source)
         else:
             plain(source)
             require(source.is_dir() and approved.exists(),"拒绝接管外部源码")
+            require((source/"src/openharness/engine/receipts.py").is_file(),
+                    "旧版项目请新建独立目录，确认后合并业务差异，保留原件")
         save(approved,dict(digest=digest))
         print("已记录确认。仅修改 change 范围内的文件。")
         return

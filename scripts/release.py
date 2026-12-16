@@ -10,7 +10,8 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNTIME = ("SKILL.md", "agents/openai.yaml", "assets/install.ps1",
+RUNTIME = ("assets/receipts.py", "scripts/harness.py", "scripts/check_harness.py", "scripts/scenarios.py",
+           "SKILL.md", "agents/openai.yaml", "assets/install.ps1",
            "references/build.md", "references/decisions.md", "scripts/Build-Skill.ps1",
            "references/questions.json",
            "scripts/entry_checks.py", "scripts/probe_runtime.py", "scripts/audit_session.py",

@@ -41,7 +41,9 @@ def build(stage, archive, version, changes, preview):
                             f"非标准运行文件 {path} 需要显式加入交付清单，不能只发 wheel")
                     continue
                 require(path in z.namelist() and z.read(path)==content,f"改动没有进入 wheel {path}")
-            z.extractall(work/"installed")
+        subprocess.run([sys.executable, "-I", "-m", "pip", "install", "--no-index", "--no-deps",
+                        "--no-cache-dir", "--no-compile", "--target", str(work/"installed"), str(wheel)],
+                       cwd=work, env=env, check=True, timeout=120)
         # Import directly from the built artifact, never the project or the build venv's own OpenHarness.
         cmd = [sys.executable, "-I", "-B", "-X", "utf8",
                str(Path(__file__).with_name("probe_runtime.py")), "--wheel-root", str(work/"installed")]
@@ -51,6 +53,12 @@ def build(stage, archive, version, changes, preview):
                                 text=True, encoding="utf-8")
         require(result.returncode == 0, "交付包执行链未通过。核对依赖、确认回调、权限调用和回读")
         (stage/"runtime.jsonl").write_text(result.stdout, encoding="utf-8")
+        cmd = [sys.executable, "-I", "-B", "-X", "utf8",
+               str(Path(__file__).with_name("check_harness.py")), "--wheel-root", str(work/"installed")]
+        replay = subprocess.run(cmd, cwd=work, env=env, timeout=150, stdout=subprocess.PIPE,
+                                text=True, encoding="utf-8")
+        require(replay.returncode == 0 and replay.stdout.strip(), "Harness 未通过，请定位失败场景后重测")
+        (stage/"harness.jsonl").write_text(replay.stdout, encoding="utf-8")
         label = "candidate" if preview else "deploy"
         deploy=stage/f"{label}-{version}.zip"
         sha=hashlib.sha256(wheel.read_bytes()).hexdigest()
@@ -79,7 +87,7 @@ py -3 -m venv .venv
 .\\.venv\\Scripts\\openh.exe
 ```
 
-打开可信项目后核验当前目录和一个可回读的测试任务。使用原生交互模式逐项确认。上游 -p 和 task worker 可自动批准请求，不应用于需要人工确认的操作。首次 TUI 启动可能需下载 npm 依赖。
+打开可信项目后核验当前目录和一个可回读的测试任务。使用原生交互模式逐项确认。此定制版 -p 和 task worker 对需要确认的请求默认拒绝。-p 的 JSON 包含 status，answer 仅代表回答，verified_write 仅确认指定文件内容。首次 TUI 启动可能需下载 npm 依赖。
 升级用新的虚拟环境。回退时使用旧环境。卸载在对应环境运行 python -m pip uninstall openharness-ai。
 """
         if preview:
