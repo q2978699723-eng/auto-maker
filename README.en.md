@@ -1,4 +1,4 @@
-# Auto Maker 5.2.0
+# Auto Maker 5.2.1
 
 A Codex Skill for building business agents from a SPEC or P01–P50. It maps requirements onto the complete [OpenHarness v0.1.9](https://github.com/HKUDS/OpenHarness/releases/tag/v0.1.9) source tree. Review the proposed files, constraints and tests before approving changes. Keep the upstream terminal and setup wizard unless your requirements call for another client.
 

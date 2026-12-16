@@ -29,6 +29,6 @@ jobs:
       - run: python scripts/release.py dist
       - run: git diff --exit-code -- install.ps1
       - run: python -m unittest discover -s tests -v
-      - run: python tests/check_release.py dist/auto-maker-5.2.0.zip
-      - run: python tests/check_chat.py dist/auto-maker-5.2.0.zip
-      - run: python tests/check_source.py dist/auto-maker-5.2.0.zip
+      - run: python tests/check_release.py dist/auto-maker-5.2.1.zip
+      - run: python tests/check_chat.py dist/auto-maker-5.2.1.zip
+      - run: python tests/check_source.py dist/auto-maker-5.2.1.zip

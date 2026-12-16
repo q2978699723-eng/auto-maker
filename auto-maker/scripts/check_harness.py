@@ -36,6 +36,8 @@ async def probe():
         ("edit", [[("edit_file", {"path":"result.txt","old_str":"before","new_str":token})]], "已核实"),
         ("edit_miss", [[("edit_file", {"path":"result.txt","old_str":"wrong","new_str":token})]], "失败"),
         ("read_ok", [[read]], "内容是 before"),
+        ("rate_limit", [], "rate limit"),
+        ("invalid_key", [], "authentication error"),
         ("provider_error", [[read]], "error"),
         ("changed_after", [[write]], "待核实"),
         ("late_error", [[write],[write]], "待核实"),
@@ -66,6 +68,9 @@ async def probe():
     class Replay:
         async def stream_message(self, request):
             self.prompt_ok = "EXECUTION_RECEIPTS" in request.system_prompt
+            if case in ("rate_limit","invalid_key"):
+                category="rate limit" if case=="rate_limit" else "invalid api key"
+                raise RuntimeError(category + " SENSITIVE_SYNTHETIC_DETAIL")
             if self.step and self.ids:
                 returned = request.messages[-1].content
                 ensure(all(isinstance(x, ToolResultBlock) for x in returned), "missing result")
@@ -155,7 +160,7 @@ async def probe():
                     ensure("result.txt" in result, "missing verified target")
                 after=token if case in ("verified","mixed","reused_session","edit","late_error") else ("outside" if case=="changed_after" else "before")
                 ensure(target.read_text(encoding="utf-8")==after, "wrong external state")
-                ensure(case=="provider_error" or model.step >= len(batches)+1 or case=="duplicate_id", "missing tool continuation")
+                ensure(case in ("provider_error","rate_limit","invalid_key") or model.step >= len(batches)+1 or case=="duplicate_id", "missing tool continuation")
                 row={"case":case,"passed":True}
             except Exception as exc:
                 failed.append(case)

@@ -36,6 +36,21 @@ EMPTY = {"(no matches)", "(no results)", "no matches", "no matches found", ""}
 FILES = {"write_file", "edit_file"}
 
 
+def provider_error(exc):
+    """Expose a stable error class, never provider bodies, paths or credentials."""
+    detail = str(exc).casefold()
+    code = getattr(exc, "status_code", None)
+    if code == 429 or "rate limit" in detail or "rate_limit" in detail:
+        return "rate limit 请求受限，请稍后再试"
+    if code in (401, 403) or any(x in detail for x in ("unauthorized", "invalid api key", "authentication")):
+        return "authentication error 请检查模型凭据和权限"
+    if isinstance(exc, TimeoutError) or "timed out" in detail or "timeout" in detail:
+        return "timeout 请求超时，重试前请核对操作状态"
+    if isinstance(exc, ConnectionError) or "connection" in detail:
+        return "network connection error 请检查网络"
+    return "provider error 模型响应异常，操作结果待核实"
+
+
 def confirm_bytes(path: Path, text: str) -> dict:
     expected = text.replace("\n", os.linesep).encode("utf-8")
     if not path.is_file() or path.stat().st_size != len(expected) or path.read_bytes() != expected:

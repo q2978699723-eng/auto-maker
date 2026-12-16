@@ -3,7 +3,7 @@ name: auto-maker
 description: 按 SPEC、SOP 或 P01–P50 构建和验收业务 Agent，升级已有工程，审查交付 ZIP 是否对应原计划，排查工具空转、审批和假成功。默认基于完整 OpenHarness 源码，也可交付独立的 Codex 业务 Skill。不用于直接办理一次性业务或仅启动现有助手。
 metadata:
   managed-by: "auto-maker"
-  version: "5.2.0"
+  version: "5.2.1"
 ---
 
 # Auto Maker

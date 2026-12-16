@@ -84,7 +84,7 @@ def exercise(tmp):
         tool("test","--check","read","--",sys.executable,"-B","-c",
              "from openharness.tools.file_read_tool import FileReadTool;assert FileReadTool.name=='read_file'")
         tool("test","--check","native","--",sys.executable,"-I","-B","-c",
-             "import sys,pytest;sys.path[:0]=['src','.'];sys.exit(pytest.main(['-q','tests/test_engine/test_query_engine.py::test_query_engine_executes_tool_calls','tests/test_permissions/test_checker.py']))")
+             "import sys,pytest;sys.path[:0]=['src','.'];sys.exit(pytest.main(['-q','tests/test_ui/test_react_backend.py::test_backend_host_surfaces_query_errors','tests/test_engine/test_query_engine.py::test_query_engine_executes_tool_calls','tests/test_permissions/test_checker.py']))")
     native()
     status = json.loads(tool("status"))
     assert status["tasks"]["second"]["needs_code"] and not status["tasks"]["write"]["missing"]

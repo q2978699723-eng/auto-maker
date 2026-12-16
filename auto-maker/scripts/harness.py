@@ -21,9 +21,10 @@ def transform(files):
 
         if name == "engine/query.py":
             anchor = "from openharness.engine.messages import ("
-            edit(anchor, "from openharness.engine.receipts import Receipts, RULES\n"+anchor)
-            edit("            error_msg = str(exc)", "            error_msg = type(exc).__name__")
-            edit("{event.message}", "{type(event).__name__}")
+            edit(anchor, "from openharness.engine.receipts import Receipts, RULES, provider_error\n"+anchor)
+            edit("            error_msg = str(exc)", "            error_msg = provider_error(exc)")
+            edit("{event.message}", "{provider_error(event.message)}")
+            edit("Check your internet connection and try again.", "Check the target state before retrying.")
             edit("    turn_count = 0", "    ledger = Receipts(messages)\n    turn_count = 0")
             edit("                    system_prompt=context.system_prompt,", '                    system_prompt=context.system_prompt + "\\n" + RULES,')
             edit("                    yield AssistantTextDelta(text=event.text), None\n", "")
