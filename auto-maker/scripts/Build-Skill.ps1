@@ -41,7 +41,7 @@ try {
     }
     $name = $s.name
     if ($name.Length -gt 63 -or $name -match '^0x[a-f0-9]+$' -or $name -cnotmatch '^[a-z0-9]+(-[a-z0-9]+)*$' -or
-        $name -match '^(auto-maker|dsh-agent-builder|skill-creator|skill-installer|con|prn|aux|nul|com[0-9]|lpt[0-9]|yes|no|on|off|true|false|null|[0-9-]+)$' -or
+        $name -match '^(auto-maker|skill-creator|skill-installer|con|prn|aux|nul|com[0-9]|lpt[0-9]|yes|no|on|off|true|false|null|[0-9-]+)$' -or
         $name -match '^[0-9]+e[0-9]+$') { throw '非法或保留的 Skill 名，使用小写英文与连字符，可带数字' }
     if ($s.version -match '[^0-9.]' -or $s.version -cnotmatch '^(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$') { throw 'version 需用三段数字，如 1.0.0' }
     if ($s.description -match '[<>]' -or $s.summary.Length -lt 25 -or $s.summary.Length -gt 64) {

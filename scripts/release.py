@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ("SKILL.md", "agents/openai.yaml", "assets/install.ps1",
            "references/build.md", "references/decisions.md", "scripts/Build-Skill.ps1",
            "references/questions.json",
-           "scripts/inputs.py", "scripts/distribution.py",
+           "scripts/entry_checks.py", "scripts/probe_runtime.py", "scripts/audit_session.py",
+           "scripts/acceptance.py", "scripts/inputs.py", "scripts/distribution.py",
            "scripts/project.py", "scripts/snapshot.py", "references/full-project.md",
            "references/host-map.tsv", "assets/chat/chat.py", "references/chat.md", "assets/openharness-0.1.9.zip")
 DOCS = ("新主机快速安装指南.md", "LICENSE")

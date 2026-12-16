@@ -1,8 +1,0 @@
-{
-  "name": "@local/dsh-agent-aftersales-v2",
-  "version": "2.1.0",
-  "private": true,
-  "type": "module",
-  "exports": { ".": "./index.js", "./guard.js": "./guard.js" },
-  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
-}

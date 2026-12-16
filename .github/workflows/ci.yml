@@ -1,77 +1,34 @@
 name: ci
-
 on:
   push:
     branches: [main]
   pull_request:
+permissions:
+  contents: read
 
 jobs:
   verify:
-    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        python: ["3.12"]
-        include:
-          - os: ubuntu-22.04
-            python: "3.8"
+    runs-on: ${{ matrix.os }}
     env:
-      PYTHONIOENCODING: utf-8
+      PYTHONUTF8: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python }}
+          python-version: "3.12"
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install
-        shell: bash
-        run: pip install .
-      - name: Doctor (packaged skill integrity)
-        shell: bash
-        run: auto-maker doctor --target dsh
-      - name: Unit tests (lock / hook / probe / run / scaffold / demo)
-        shell: bash
-        run: python -m unittest discover -s tests -v
-      - name: L1 lint example (includes lock drift check)
-        shell: bash
-        run: auto-maker lint examples/aftersales
-      - name: Full gate on example
-        shell: bash
-        run: auto-maker run examples/aftersales --json
-      - name: Demo from packaged archive
-        shell: bash
-        run: auto-maker demo --dir .ci-demo
-      - name: Scaffold smoke test (new → run must be green)
-        shell: bash
-        run: |
-          auto-maker new ci-smoke --spec examples/aftersales/SPEC.md --module tools --module guard
-          auto-maker run ci-smoke-preset
-      - name: Codex release and isolated installer tests
-        if: matrix.python == '3.12'
-        shell: pwsh
-        run: |
-          python -B scripts/restore_snapshot.py
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python scripts/release.py dist
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $package = Get-ChildItem -LiteralPath dist -Filter '*.zip' | Select-Object -First 1
-          python tests/check_release.py $package.FullName
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tests/check_chat.py $package.FullName
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tests/check_engine.py $package.FullName
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Tarball freshness (skill + demo source vs packaged copies)
-        run: python scripts/archives.py
-      - name: Install isolated build dependencies
-        if: matrix.python == '3.12'
-        run: python -m pip install hatchling "openharness-ai==0.1.9" pytest pytest-asyncio
-      - name: Full source acceptance
-        if: matrix.python == '3.12'
-        shell: pwsh
-        run: |
-          python tests/check_source.py dist/auto-maker-5.0.0.zip
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - run: python -m pip install hatchling "openharness-ai==0.1.9" pytest pytest-asyncio PyYAML
+      - run: python scripts/restore_snapshot.py
+      - run: python scripts/release.py dist
+      - run: git diff --exit-code -- install.ps1
+      - run: python -m unittest discover -s tests -v
+      - run: python tests/check_release.py dist/auto-maker-5.1.0.zip
+      - run: python tests/check_chat.py dist/auto-maker-5.1.0.zip
+      - run: python tests/check_source.py dist/auto-maker-5.1.0.zip

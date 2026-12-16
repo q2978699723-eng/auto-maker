@@ -1,4 +1,4 @@
-name: Publish Auto Maker 5.0.0
+name: Publish Auto Maker 5.1.0
 on:
   workflow_run:
     workflows: [ci]
@@ -6,7 +6,7 @@ on:
     branches: [main]
 permissions:
   contents: write
-concurrency: auto-maker-release-5-0-0
+concurrency: auto-maker-release-5-1-0
 jobs:
   publish:
     if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
@@ -20,7 +20,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v5.0.0 >/dev/null 2>&1; then
+          if gh release view v5.1.0 >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-python@v5
@@ -32,11 +32,11 @@ jobs:
         run: |
           python -B scripts/restore_snapshot.py
           python -B scripts/release.py dist
-          python -B tests/check_chat.py dist/auto-maker-5.0.0.zip --outputs dist
-      - name: Publish installer and local agent example
+          git diff --exit-code -- install.ps1
+      - name: Publish the tested builder
         if: steps.check.outputs.exists != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_COMMIT: ${{ github.event.workflow_run.head_sha }}
         run: |
-          gh release create v5.0.0 dist/*.zip dist/*.sha256 scripts/Test-AutoMaker.ps1 --target "$SOURCE_COMMIT" --title "Auto Maker 5.0.0" --notes "auto-maker is the builder with the complete OpenHarness v0.1.9 source and plan approval before edits. team-notes is the standalone local demo for Codex and terminal users. Extract the chosen ZIP and run pwsh -NoProfile -File ./install.ps1. See README.md in the demo for model setup. The dialogue test uses a loopback API fixture. Validate your own model and business cases before rollout."
+          gh release create v5.1.0 dist/*.zip dist/*.sha256 scripts/Test-AutoMaker.ps1 --target "$SOURCE_COMMIT" --title "Auto Maker 5.1.0" --notes "Auto Maker 5.1.0. Includes the complete OpenHarness v0.1.9 snapshot. Extract auto-maker-5.1.0.zip and run pwsh -NoProfile -File ./install.ps1. For an existing installation add -Upgrade. Partial work and candidate packages are separate from formal delivery."

@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from acceptance import accept, outstanding, progress, required, sha
 from inputs import PUBLIC, import_sheet, load, names, save, text
 from snapshot import ARCHIVE, COMMIT, COUNT, ROOT, SIZE, TREE, member, oid, plain, put, require, safe, tree_id, verify
 
@@ -145,6 +146,8 @@ def inspect(project, doc, original):
             rel=path.relative_to(source).as_posix()
             require(rel in original or rel in editable, f"未声明的文件 {rel}，依赖和缓存请放源码树外")
     for name in sorted(original.keys() | declared):
+        if name not in original and not os.path.lexists(source/name):
+            continue
         require(name.casefold() not in seen, f"路径大小写冲突 {name}")
         seen.add(name.casefold())
         path = member(source, name)
@@ -161,10 +164,6 @@ def inspect(project, doc, original):
                     f"不得移除或替换原有许可 {name}")
             allowed_change(name, data)
             changes[name] = data
-
-    for key, task in doc["tasks"].items():
-        if task["kind"] == "change":
-            require(changes.keys() & set(task["files"]), f"任务 {key} 无实际变更")
 
     tree = tree_id(result)
     fingerprint = hashlib.sha256((tree + json.dumps(doc, sort_keys=True)).encode()).hexdigest()
@@ -189,9 +188,12 @@ def evidence(project, name, command, fingerprint, timeout):
                    PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1")
         clean=Path(temp)/"source"
         shutil.copytree(project/"source",clean)
+        env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env.get("PATH","")
+        env["PYTHONPATH"] = os.pathsep.join([str(clean/"src"), str(clean)])
         proc = subprocess.run(command, cwd=clean, env=env, timeout=timeout, check=False)
     require(proc.returncode == 0, f"{name} 未通过，退出 {proc.returncode}")
-    save(path, dict(fingerprint=fingerprint, check=name, exit=0))
+    save(path, dict(fingerprint=fingerprint, check=name, exit=0,
+                    command_sha256=sha(json.dumps(command).encode())))
     print(f"{name} 退出 0，已记录 {fingerprint}")
 
 
@@ -212,13 +214,13 @@ def diff(changes):
                 yield f"Binary {name}\n"
 
 
-def export(project, version, checks, report, state):
+def export(project, version, doc, report, state, preview):
     index, changes, tree, fingerprint = state
-    require(re.fullmatch(r"\d{1,8}\.\d{1,8}\.\d{1,8}", version), "版本需用三段数字")
-    for key in checks:
-        record = load(member(project, "evidence/"+key+".json"))
-        require(record == dict(fingerprint=fingerprint, check=key, exit=0), f"{key} 证据过期，请复测")
-    releases = project/"releases"
+    matrix = progress(project, doc, changes, fingerprint)
+    checks = {name for task in doc["tasks"].values() for name in task["checks"]}
+    incomplete = [key for key, row in matrix.items() if row["needs_code"] or row["missing"]]
+    require(preview or not incomplete, f"任务未完成或测试证据过期 {incomplete}。可先生成候选包")
+    releases = project/("candidates" if preview else "releases")
     releases.mkdir(exist_ok=True)
     plain(releases)
     dest = releases/version
@@ -239,17 +241,56 @@ def export(project, version, checks, report, state):
         (stage/(package.name+".sha256")).write_text(digest+"  "+package.name+"\n",encoding="utf-8")
         (stage/"tasks.md").write_bytes(report.encode())
         (stage/"source.diff").write_bytes("".join(diff(changes)).encode())
-        save(stage/"receipt.json", dict(upstream=COMMIT, tree=tree, files=len(index), changed=sorted(changes),
-                                        checks=sorted(checks), fingerprint=fingerprint, sha256=digest))
         from distribution import build
-        build(stage,package,version,changes)
+        wheel, deploy = build(stage, package, version, changes, preview)
+        pending = outstanding(project, doc, fingerprint, wheel)
+        require(preview or not pending, f"缺少匹配当前 wheel 的业务验收 {pending}，先 preview 和 accept")
+        save(stage/"receipt.json", dict(upstream=COMMIT, tree=tree, files=len(index), changed=sorted(changes),
+            checks=sorted(checks), fingerprint=fingerprint, sha256=digest, tasks=matrix,
+            stage="candidate" if preview else "release", wheel_sha256=wheel,
+            package_sha256=sha(deploy.read_bytes()), pending_acceptance=pending))
         stage.rename(dest)
-    print(dest/package.name, len(index), digest)
+    print(dest/deploy.name, "候选包，未正式验收" if preview else "构建检查通过，按业务范围验收")
+
+
+def review(project, doc, original, digest, package):
+    """Read-only diagnosis. No importing foreign code or extracting untrusted ZIP members."""
+    source = project/"source"
+    plain(source)
+    files = {}
+    for path in source.rglob("*"):
+        plain(path)
+        if path.is_file():
+            files[path.relative_to(source).as_posix()] = oid(path.read_bytes())
+    changed = {k for k, value in files.items() if original.get(k, (0, None))[1] != value}
+    allowed = {n for t in doc["tasks"].values() if t["kind"] == "change" for n in t["files"]}
+    result = dict(approved=(project/"approval.json").exists() and
+                  load(member(project,"approval.json")) == dict(digest=digest),
+                  changed=sorted(changed), outside_plan=sorted(changed-allowed),
+                  missing_source=sorted(original.keys()-files.keys()),
+                  no_file_change=[k for k,t in doc["tasks"].items() if
+                                  t["kind"]=="change" and not changed.intersection(t["files"])],
+                  checks_without_record=sorted({n for t in doc["tasks"].values() for n in t["checks"]
+                                                if not (project/"evidence"/(n+".json")).is_file()}))
+    if package:
+        plain(package)
+        result["package_sha256"] = sha(package.read_bytes())
+        with zipfile.ZipFile(package) as z:
+            result["external_scripts"] = sorted(name for name in z.namelist()
+                if "/" not in name and name.endswith((".sh",".ps1",".py")))
+        result["recorded_release"] = False
+        if (project/"releases").is_dir():
+            plain(project/"releases")
+            for path in (project/"releases").glob("*/receipt.json"):
+                row = load(member(project,path.relative_to(project).as_posix()))
+                if row.get("stage")=="release" and row.get("package_sha256")==result["package_sha256"]:
+                    result["recorded_release"] = True
+    print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("action", choices=["verify", "init", "view", "plan", "approve", "status", "test", "export"])
+    ap.add_argument("action", choices=["verify", "init", "view", "plan", "approve", "review", "status", "test", "preview", "accept", "export"])
     ap.add_argument("project", type=Path, nargs="?")
     ap.add_argument("--answers", type=Path)
     ap.add_argument("--spec",type=Path)
@@ -258,6 +299,7 @@ def main():
     ap.add_argument("--check")
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("--version")
+    ap.add_argument("--package", type=Path)
     argv = sys.argv[1:]
     cut = argv.index("--") if "--" in argv else len(argv)
     args = ap.parse_args(argv[:cut])
@@ -287,11 +329,16 @@ def main():
     spec=project/"SPEC.md"
     spec_hash=hashlib.sha256(member(project,"SPEC.md").read_bytes()).hexdigest() if os.path.lexists(spec) else ""
     digest=hashlib.sha256((spec_hash+json.dumps(doc,sort_keys=True)).encode()).hexdigest()
+    if args.action=="review":
+        return review(project, doc, original, digest, args.package)
+    if args.action in ("preview", "accept", "export"):
+        require(re.fullmatch(r"\d{1,8}\.\d{1,8}\.\d{1,8}", args.version or ""), "请指定三段数字 --version")
     if args.action=="plan":
         print(report,"\n计划 SHA-256",digest)
         return
     approved=project/"approval.json"
     if args.action=="approve":
+        required(doc)
         require(args.digest==digest,"计划摘要不匹配，请重新审阅")
         require(all(t["kind"]!="pending" for t in doc["tasks"].values()),"有未决任务，先明确范围")
         require(not os.path.lexists(approved) or plain(approved) and approved.is_file(),"拒绝异常批准路径")
@@ -313,12 +360,16 @@ def main():
     state=(*state[:3],hashlib.sha256((digest+state[3]).encode()).hexdigest())
     checks = {name for task in doc["tasks"].values() for name in task["checks"]}
     if args.action == "status":
-        print("改动", sorted(state[1]), "待核对测试", sorted(checks), "源码树", state[2])
+        rows = progress(project, doc, state[1], state[-1])
+        print(json.dumps(dict(changed=sorted(state[1]), tree=state[2], tasks=rows,
+                              business_checks=required(doc)), ensure_ascii=False, indent=2))
     if args.action == "test":
         require(args.check in checks and args.timeout > 0, "请指定有效 --check 和正超时秒数")
         evidence(project, args.check, command, state[-1], args.timeout)
-    if args.action == "export":
-        export(project, args.version or "", checks, report, state)
+    if args.action == "accept":
+        accept(project, doc, state, args.check, args.version, args.timeout)
+    if args.action in ("preview", "export"):
+        export(project, args.version, doc, report, state, args.action == "preview")
 
 
 if __name__ == "__main__":

@@ -76,7 +76,7 @@ def exercise(tmp, archive, outputs):
     team = source/"team_agent"
     team.mkdir(parents=True)
     shutil.copyfile(builder/"assets/chat/chat.py",team/"chat.py")
-    shutil.copyfile(ROOT/"examples/team-notes/agent.json",team/"agent.json")
+    shutil.copyfile(ROOT/"tests/fixtures/team-notes.json",team/"agent.json")
     ps(builder/"scripts/Build-Skill.ps1","-Spec",team/"agent.json","-AgentSource",source,"-OutDir",tmp/"dist")
     child = next((tmp/"dist").rglob("*.zip"))
     unzip(child,tmp/"own")

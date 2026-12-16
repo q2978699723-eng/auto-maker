@@ -8,9 +8,11 @@ import tempfile
 import zipfile
 
 from snapshot import require
+from entry_checks import required_policies
 
 
-def build(stage, archive, version, changes):
+def build(stage, archive, version, changes, preview):
+    policies = required_policies(changes)
     with tempfile.TemporaryDirectory() as tmp:
         work=Path(tmp)
         src=work/"source"
@@ -39,7 +41,18 @@ def build(stage, archive, version, changes):
                             f"非标准运行文件 {path} 需要显式加入交付清单，不能只发 wheel")
                     continue
                 require(path in z.namelist() and z.read(path)==content,f"改动没有进入 wheel {path}")
-        deploy=stage/f"deploy-{version}.zip"
+            z.extractall(work/"installed")
+        # Import directly from the built artifact, never the project or the build venv's own OpenHarness.
+        cmd = [sys.executable, "-I", "-B", "-X", "utf8",
+               str(Path(__file__).with_name("probe_runtime.py")), "--wheel-root", str(work/"installed")]
+        for name in policies:
+            cmd.extend(["--require-policy", name])
+        result = subprocess.run(cmd, cwd=work, env=env, timeout=120, stdout=subprocess.PIPE,
+                                text=True, encoding="utf-8")
+        require(result.returncode == 0, "交付包执行链未通过。核对依赖、确认回调、权限调用和回读")
+        (stage/"runtime.jsonl").write_text(result.stdout, encoding="utf-8")
+        label = "candidate" if preview else "deploy"
+        deploy=stage/f"{label}-{version}.zip"
         sha=hashlib.sha256(wheel.read_bytes()).hexdigest()
         guide=f"""# OpenHarness · {version}
 
@@ -66,9 +79,11 @@ py -3 -m venv .venv
 .\\.venv\\Scripts\\openh.exe
 ```
 
-打开可信项目后核验当前目录和一个可回读的测试任务。首次 TUI 启动可能需下载 npm 依赖。
+打开可信项目后核验当前目录和一个可回读的测试任务。使用原生交互模式逐项确认。上游 -p 和 task worker 可自动批准请求，不应用于需要人工确认的操作。首次 TUI 启动可能需下载 npm 依赖。
 升级用新的虚拟环境。回退时使用旧环境。卸载在对应环境运行 python -m pip uninstall openharness-ai。
 """
+        if preview:
+            guide = "# 仅供试用，业务验收未完成，禁止作为正式交付包\n\n" + guide
         with zipfile.ZipFile(deploy,"w",compression=zipfile.ZIP_DEFLATED) as z:
             z.write(wheel,wheel.name)
             z.writestr("README.md",guide)
@@ -77,4 +92,4 @@ py -3 -m venv .venv
         with zipfile.ZipFile(deploy) as z:
             require(not z.testzip() and hashlib.sha256(z.read(wheel.name)).hexdigest()==sha,"部署包回读失败")
         deploy.with_suffix(".zip.sha256").write_text(hashlib.sha256(deploy.read_bytes()).hexdigest()+"  "+deploy.name+"\n",encoding="utf-8")
-        print(deploy.name)
+        return sha, deploy

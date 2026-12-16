@@ -15,8 +15,7 @@ from openharness.tools import create_default_tool_registry
 import openharness
 
 assert Path(openharness.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
-from openharness.tools.file_write_tool import DESCRIPTION_TEST
-assert DESCRIPTION_TEST=="write-read-check"
+
 
 
 class Model:
@@ -59,6 +58,7 @@ async def check(root):
     events=await run(root,[test,read,edit,read,test])
     assert [e.is_error for e in events]==[True,False,False,False,False],events
     assert "AssertionError" in events[0].output and "2-3" in events[1].output
+    assert events[2].output.startswith("VerifiedWrite ")
     assert "2+3" in events[3].output and "TOTAL_OK" in events[4].output
     assert "2+3" in file.read_text()
     print("PASS wheel import, deny, empty tool evidence, fail/read/write/read/rerun")

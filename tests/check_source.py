@@ -50,26 +50,60 @@ def exercise(tmp):
     target="src/openharness/tools/file_write_tool.py"
     path=source/target
     data=path.read_bytes()
-    path.write_bytes(data+b'\nDESCRIPTION_TEST="write-read-check"\n')
+    path.write_bytes(data.replace(b'Wrote {path}', b'VerifiedWrite {path}'))
     tool("status",fail=True)
     path.write_bytes(data)
     doc["tasks"]["write"]=dict(kind="change",change="Verify the wheel includes the approved source",
         files=[target],depends=["defaults"],checks=["native"])
     doc["items"]["P18"]["task"]=["write"]
+    extra = "src/openharness/tools/added.py"
+    doc["tasks"]["second"]=dict(kind="change",change="Add a new capability",
+        files=[extra],depends=["defaults"],checks=["second"])
+    doc["items"]["P19"]["task"]=["second"]
     save()
     tool("status",fail=True)
     tool("approve","--digest",plan())
-    path.write_bytes(data+b'\nDESCRIPTION_TEST="write-read-check"\n')
+    path.write_bytes(data.replace(b'Wrote {path}', b'VerifiedWrite {path}'))
     tool("test","--check","native","--",sys.executable,"-c","raise SystemExit(1)",fail=True)
     def native():
         tool("test","--check","native","--",sys.executable,"-I","-B","-c",
              "import sys,pytest;sys.path[:0]=['src','.'];sys.exit(pytest.main(['-q','tests/test_engine/test_query_engine.py::test_query_engine_executes_tool_calls','tests/test_permissions/test_checker.py']))")
     native()
+    status = json.loads(tool("status"))
+    assert status["tasks"]["second"]["needs_code"] and not status["tasks"]["write"]["missing"]
+    tool("export","--version","0.1.0",fail=True)
+    tool("preview","--version","0.1.0")
+    candidate=project/"candidates/0.1.0/candidate-0.1.0.zip"
+    with zipfile.ZipFile(candidate) as z:
+        assert "仅供试用" in z.read("README.md").decode()
+    assert not json.loads(tool("review","--package",candidate))["recorded_release"]
+    print("PASS incremental test with unimplemented task, candidate stays separate")
+    del doc["tasks"]["second"]
+    doc["items"]["P19"]["task"]=["defaults"]
+    save()
+    tool("approve","--digest",plan())
+    native()
     path.write_bytes(path.read_bytes()+b"\n")
     tool("export","--version","1.0.0",fail=True)
     native()
+    tool("export","--version","1.0.0",fail=True)
+    tool("preview","--version","1.0.0")
+    folder=project/"cases"
+    folder.mkdir()
+    case=folder/"native.py"
+    case.write_text("def check(): return (True, True)")
+    tool("accept","--version","1.0.0","--check","native",fail=True)
+    shutil.copyfile(Path(__file__).parent/"fixtures/accept_write.py",case)
+    tool("accept","--version","1.0.0","--check","native")
+    case.write_bytes(case.read_bytes()+b"\n")
+    tool("export","--version","1.0.0",fail=True)
+    shutil.copyfile(Path(__file__).parent/"fixtures/accept_write.py",case)
     tool("export","--version","1.0.0")
+    print("PASS installed wheel, no-op rejected, stale case blocked")
     release=project/"releases/1.0.0"
+    assert json.loads(tool("review","--package",release/"deploy-1.0.0.zip"))["recorded_release"]
+    proof = [json.loads(line) for line in (release/"runtime.jsonl").read_text().splitlines()]
+    assert any(case.get("case")=="reject" and case["errors"]==[True] for case in proof)
     with zipfile.ZipFile(release/"source-1.0.0.zip") as final, zipfile.ZipFile(skill/"assets/openharness-0.1.9.zip") as orig:
         assert len(final.namelist())==452 and set(final.namelist())==set(orig.namelist())
         assert [n for n in final.namelist() if final.read(n)!=orig.read(n)]==[target]
@@ -91,6 +125,20 @@ def exercise(tmp):
     for cli in ["oh","openh"]:
         call(binary/(cli+".exe" if os.name=="nt" else cli),"--help",extra=launch)
     print(call(python,"-B",Path(__file__).with_name("check_loop.py").resolve(),extra=launch))
+    orphan = "src/openharness/permissions/checker.py"
+    doc["tasks"]["guard"] = dict(kind="change", change="Exercise policy gate",
+        files=[orphan], depends=["defaults"], checks=["guard"])
+    doc["items"]["P19"]["task"] = ["guard"]
+    save()
+    tool("approve","--digest",plan())
+    with (source/orphan).open("ab") as handle:
+        handle.write(b"\ndef evaluate_unused_scope(): return False\n")
+    native()
+    tool("test","--check","guard","--",sys.executable,"-c","pass")
+    tool("preview","--version","1.0.1",fail=True)
+    tool("export","--version","1.0.1",fail=True)
+    assert not (project/"releases/1.0.1").exists()
+    print("PASS orphan policy blocked before deployment")
     print("PASS review, stale evidence, scope, 452 blobs, deploy ZIP, native CLI")
 
 
